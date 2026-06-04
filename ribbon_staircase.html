@@ -1,0 +1,453 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ribbon Staircase - CSP Branding</title>
+
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+    <script crossorigin
+        src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+        }
+
+        .canvas-area {
+            background-color: #ffffff;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const RIBBON_SEGMENTS = [
+            { shadow: "M967.25,620.91c-5.82,9.69-17.2,33.2-23.07,45.1-.34.69.09,1.5.85,1.61l89.71,13.42c1.22.18,1.99-1.69,1.1-2.55-5.79-5.56-8.04-12.87-9.91-19.42-2.28-7.98-2.85-22.2-2.85-31.9,0-12.53,0-23.93-8.55-33.04-6.27-8.55-17.66-7.41-25.64-1.14-5.84,4.59-14.81,16.52-21.65,27.92", top: "M558.18,724.03c-21.13,39.57-43.63,101.99-52.62,129.37-.2.61.16,1.25.78,1.42l130.52,36.97c.6.17,1.23-.17,1.4-.77,2.66-9.12,8.68-28.92,13.93-43.36,6.84-18.8,37.6-87.17,45.58-102.55,7.98-15.38,25.64-46.72,46.15-70.08,16.41-18.69,33.04-24.88,40.45-26.21l-122.49-16.52s-18.23-2.28-29.06,1.71c-10.82,3.99-22.22,13.44-29.63,21.08-6.08,6.27-23.59,28.83-45.01,68.94" },
+            { shadow: "M815.7,582.74c-10.82,13.1-43.87,64.38-43.87,64.38l12.53,1.71s11.96-1.37,21.08,2.28c11.39,4.56,16.89,12.7,21.65,25.07,5.7,14.81,7.41,58.11,9.69,71.79,2.28,13.67,11.39,26.78,26.21,22.79,11.85-3.19,25.45-25.64,30.77-36.46,16.33-33.42,51.71-106.31,66.09-128.19,13.1-19.94,21.65-27.92,26.78-30.2l-37.03-5.7c-31.14-3.99-94.58-13.67-107.68-9.11-11.07,3.85-15.38,8.54-26.21,21.65", top: "M747.33,696.68c-10.51,13.82-28.23,43.8-37.03,59.25-.38.68,0,1.53.77,1.68l122.92,24.64c1.34.27,2.85-3.21,1.9-4.2-4.65-4.86-8.81-12-11.64-21.56-4.56-15.38-3.99-32.47-6.27-52.98-1.57-14.16-5.7-26.78-11.96-33.04-6.93-6.93-17.23-7.21-27.35-3.42-9.12,3.42-19.59,14.18-31.34,29.63" },
+            { top: "M1184.36,479.4c-6.34,7.67-25.25,38.3-25.25,38.3,0,0,9.41-4.38,18.81-.62,6.67,2.67,12.18,8.77,14.96,16.01,3.33,8.67,2.48,35.01,3.82,43.02,1.33,8,6.67,15.67,15.34,13.34,6.94-1.87,14.9-15.01,18.01-21.34,9.56-19.56,30.27-62.22,38.68-75.03,7.67-11.67,12.67-16.34,15.67-17.67l-21.68-3.34c-18.23-2.33-55.36-8-63.03-5.33-6.48,2.25-9,5-15.34,12.67", side: "M1021.98,524.29c-8.44,10.22-33.65,51.04-33.65,51.04,0,0,12.53-5.84,25.07-.82,8.89,3.56,16.23,11.69,19.94,21.33,4.44,11.56,3.31,46.66,5.09,57.33,1.78,10.67,8.89,20.89,20.44,17.78,9.24-2.49,19.85-20,24-28.44,12.74-26.07,40.34-82.92,51.55-99.99,10.22-15.55,16.89-21.78,20.89-23.55l-28.89-4.44c-24.3-3.11-73.77-10.67-84-7.11-8.63,3-12,6.67-20.44,16.89" },
+            { top: "M1319.9,497.03c0-18.86-11.57-30.51-28.16-25.54l13.31-26.09-17.68-2.41c-.52-.07-.69-.75-.26-1.05l79.48-50.39c.28-.19.66-.11.83.18l37.97,66.27c.24.42-.1.93-.58.87l-22.03-3.03c-2.13,5.9-6.27,16.65-9.28,24.08-8.13,20.02-16.38,34.07-23.4,43.31-14.19,18.68-30.21,8.8-30.21-26.19", side: "M1141.34,558.62c-4.54,7.56-13.42,25.9-18,35.18-.26.54.07,1.17.67,1.26l69.98,10.47c.95.14,1.56-1.32.86-1.99-4.51-4.34-7.36-9.13-8.82-14.24-1.78-6.22-2.85-16.93-2.85-24.5,0-11.23-.74-21.35-3.99-28.49-3.24-7.14-13.79-8.5-20.51-2.28-6.72,6.22-12.01,15.69-17.34,24.58Z" },
+            { top: "M1276.48,503.46c-3.41,5.68-10.07,19.43-13.5,26.4-.2.4.05.88.5.94l52.51,7.86c.72.11,1.17-.99.65-1.49-3.39-3.26-4.7-7.54-5.8-11.37-1.33-4.67-1.67-13-1.67-18.68,0-7.34,0-14.01-5-19.34-3.67-5-10.34-4.34-15.01-.67-3.42,2.69-8.67,9.67-12.67,16.34" }
+        ];
+
+        const LINES = [
+            "694.15 745.11 694.15 899.41 750.00 899.41",
+            "805.24 599.19 805.24 538.49 700.00 538.49",
+            "1107.71 588.01 1107.71 728.36 1230.00 728.36",
+            "1195.9 470.17 1195.9 358.47 1000.00 358.47",
+            "1367.43 397.15 1367.43 368.83 1450.00 368.83"
+        ];
+
+        const POSITIONS = [
+            { x: 770, y: 885, align: 'left', width: 600 },
+            { x: 80, y: 520, align: 'right', width: 600 },
+            { x: 1250, y: 690, align: 'left', width: 600 },
+            { x: 380, y: 340, align: 'right', width: 600 },
+            { x: 1470, y: 330, align: 'left', width: 400 }
+        ];
+
+        const INITIAL_DATA = {
+            mainTitle: "Key Takeaways",
+            steps: [
+                { id: 1, title: "Shift to Systems Thinking", desc: "Transition from direct control to a\nbroader, more strategic approach.", color: null },
+                { id: 2, title: "Implement Shared Vision Tools", desc: "Use tools like OKRs and V2MOM to\nalign teams towards common goals.", color: null },
+                { id: 3, title: "Foster Cross-Team", desc: "Collaboration Establish structured\ncheck-ins and shared rituals to\nenhance teamwork.", color: null },
+                { id: 4, title: "Empower Leaders", desc: "Delegate ownership and provide\nfeedback to develop leadership skills.", color: null },
+                { id: 5, title: "Build Peer Learning Loops", desc: "Create continuous learning\nenvironments for managers to\nshare insights.", color: null }
+            ]
+        };
+
+        const wrapTextSVG = (text, maxChars = 32) => {
+            if (!text) return [];
+            const rawLines = text.split('\n');
+            const finalLines = [];
+            rawLines.forEach(rawLine => {
+                const words = rawLine.split(/\s+/);
+                let currentLine = "";
+                words.forEach(word => {
+                    if ((currentLine + " " + word).trim().length <= maxChars) {
+                        currentLine = (currentLine + " " + word).trim();
+                    } else {
+                        if (currentLine) finalLines.push(currentLine);
+                        currentLine = word;
+                    }
+                });
+                if (currentLine) finalLines.push(currentLine);
+            });
+            return finalLines;
+        };
+
+        function App() {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const themes = window.DESIGN_THEMES || {};
+            const currentTheme = themes[styleMode] || themes.COURSERA;
+
+            useEffect(() => {
+                if (currentTheme.fontUrl) {
+                    const linkId = 'theme-font-link';
+                    let link = document.getElementById(linkId);
+                    if (!link) {
+                        link = document.createElement('link');
+                        link.id = linkId;
+                        link.rel = 'stylesheet';
+                        document.head.appendChild(link);
+                    }
+                    link.href = currentTheme.fontUrl;
+                }
+            }, [styleMode]);
+
+            const colors = useMemo(() => {
+                const p = currentTheme.colors.primary;
+                const s = currentTheme.colors.secondary || p;
+
+                if (styleMode === 'COURSERA') {
+                    return {
+                        title: titleColorOverride || '#06357a',
+                        steps: [
+                            { face: "#3b82f6", side: "#2563eb", shadow: "#1d4ed8" },
+                            { face: "#2563eb", side: "#1d4ed8", shadow: "#1e40af" },
+                            { face: "#1d4ed8", side: "#1e40af", shadow: "#1e3a8a" },
+                            { face: "#1e40af", side: "#1e3a8a", shadow: "#172554" },
+                            { face: "#1e3a8a", side: "#172554", shadow: "#020617" }
+                        ],
+                        textMain: '#0f1114',
+                        textSub: '#333333',
+                        line: '#475569'
+                    };
+                }
+
+                return {
+                    title: (titleColorOverride || currentTheme.colors.title) || '#000000',
+                    steps: [
+                        { face: p, side: s, shadow: p },
+                        { face: s, side: p, shadow: s },
+                        { face: p, side: s, shadow: p },
+                        { face: s, side: p, shadow: s },
+                        { face: p, side: s, shadow: p }
+                    ],
+                    textMain: '#000000',
+                    textSub: '#333333',
+                    line: s
+                };
+            }, [styleMode, currentTheme, titleColorOverride]);
+
+            const [data, setData] = useState(INITIAL_DATA);
+            const svgRef = useRef();
+            const containerRef = useRef(null);
+            const [scale, setScale] = useState(0.5);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = Math.max(100, containerRef.current.offsetWidth - 100);
+                        const h = Math.max(100, containerRef.current.offsetHeight - 100);
+                        setScale(Math.max(0.1, Math.min(w / canvasSize.width, h / canvasSize.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                setTimeout(handleResize, 100);
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            const updateStep = (id, field, value) => {
+                setData(prev => ({
+                    ...prev,
+                    steps: prev.steps.map(step => step.id === id ? { ...step, [field]: value } : step)
+                }));
+            };
+
+            const addStep = () => {
+                setData(prev => {
+                    if (prev.steps.length >= 5) return prev;
+                    const newId = prev.steps.length + 1;
+                    return { ...prev, steps: [...prev.steps, { id: newId, title: "New Step", desc: "New Desc", color: null }] };
+                });
+            };
+
+            const removeStep = (id) => {
+                setData(prev => prev.steps.length > 1 ? {
+                    ...prev,
+                    steps: prev.steps.filter(step => step.id !== id).map((s, i) => ({ ...s, id: i + 1 }))
+                } : prev);
+            };
+
+            const handleExportPNG = () => {
+                html2canvas(svgRef.current, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const pngUrl = canvas.toDataURL('image/png');
+                    const downloadLink = document.createElement('a');
+                    downloadLink.href = pngUrl;
+                    downloadLink.download = `Ribbon_Staircase_${styleMode}.png`;
+                    document.body.appendChild(downloadLink);
+                    downloadLink.click();
+                    document.body.removeChild(downloadLink);
+                });
+            };
+
+            const handleExport = () => {
+                const svgEl = svgRef.current.cloneNode(true);
+                if (!svgEl.getAttribute('xmlns')) svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+                const style = document.createElement('style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl}');
+                    .font-main-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${styleMode === 'CMU' ? '90px' : '96px'}; fill: ${colors.title}; }
+                    .leader-line { fill: none; stroke: ${colors.line}; stroke-width: 2px; }
+                    .step-desc { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 36px; fill: ${colors.textSub}; }
+                    text { font-family: ${currentTheme.fontFamily}; }
+                `;
+                svgEl.prepend(style);
+
+                const serializer = new XMLSerializer();
+                const source = '<?xml version="1.0" standalone="no"?>\r\n' + serializer.serializeToString(svgEl);
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `Ribbon_Staircase_${styleMode}.svg`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            const Ribbon = () => {
+                const count = data.steps.length;
+                const stepColor = (idx, face) => {
+                    const override = data.steps[idx] && data.steps[idx].color;
+                    if (override) return override;
+                    return colors.steps[idx][face];
+                };
+                return (
+                    <g>
+                        {count >= 1 && <><path fill={stepColor(0, 'shadow')} d={RIBBON_SEGMENTS[0].shadow} /><path fill={stepColor(0, 'face')} d={RIBBON_SEGMENTS[0].top} /></>}
+                        {count >= 2 && <><path fill={stepColor(1, 'shadow')} d={RIBBON_SEGMENTS[1].shadow} /><path fill={stepColor(1, 'face')} d={RIBBON_SEGMENTS[1].top} /></>}
+                        {count >= 3 && <><path fill={stepColor(2, 'side')} d={RIBBON_SEGMENTS[2].side} /><path fill={stepColor(2, 'face')} d={RIBBON_SEGMENTS[2].top} /></>}
+                        {count >= 4 && <><path fill={stepColor(3, 'side')} d={RIBBON_SEGMENTS[3].side} /><path fill={stepColor(3, 'face')} d={RIBBON_SEGMENTS[3].top} /></>}
+                        {count >= 5 && <path fill={stepColor(4, 'face')} d={RIBBON_SEGMENTS[4].top} />}
+                    </g>
+                );
+            };
+
+            return (
+                <div className="flex h-screen w-screen overflow-hidden">
+                    <aside className="w-[450px] bg-white border-r border-slate-200 flex flex-col z-20 shadow-2xl p-6 overflow-y-auto hide-scrollbar">
+                        <div className="flex-1 space-y-4">
+                            <h2 className="text-xl font-bold text-blue-800 border-b pb-2 uppercase italic tracking-tighter">Ribbon Staircase</h2>
+
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(themes).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => { setStyleMode(mode); setTitleColorOverride(null); }}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {themes[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Header Title</label>
+                                <input className="w-full p-2 border rounded font-semibold text-sm outline-none focus:ring-2 focus:ring-blue-500" value={data.mainTitle} onChange={(e) => setData(prev => ({ ...prev, mainTitle: e.target.value }))} />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(currentTheme.colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex justify-between items-center pt-4 border-t">
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Steps (Max 5)</label>
+                                {data.steps.length < 5 && (
+                                    <button onClick={addStep} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-full text-[10px] font-bold transition-colors">+ ADD STEP</button>
+                                )}
+                            </div>
+
+                            {data.steps.map((step, index) => (
+                                <div key={step.id} className="p-4 bg-slate-50 border border-slate-200 relative rounded-xl shadow-sm space-y-2 group">
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-[9px] font-black text-slate-400 uppercase">Step {index + 1}</span>
+                                        {data.steps.length > 1 && (
+                                            <button onClick={() => removeStep(step.id)} className="text-red-500 hover:text-red-700 text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">DELETE</button>
+                                        )}
+                                    </div>
+                                    <textarea className="w-full p-2 border rounded font-bold text-xs outline-none focus:ring-2 focus:ring-blue-500 resize-none h-12" value={step.title} onChange={(e) => updateStep(step.id, 'title', e.target.value)} />
+                                    <textarea className="w-full p-2 border rounded text-xs outline-none focus:ring-2 focus:ring-blue-500 resize-none h-16" value={step.desc} onChange={(e) => updateStep(step.id, 'desc', e.target.value)} />
+
+                                    {window.THEME_PALETTES && (
+                                        <div style={{ marginTop: '6px' }}>
+                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                    <button key={_c} onClick={() => updateStep(step.id, 'color', _c)} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: step.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExport} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-2xl uppercase shadow-lg transition-all active:scale-95 tracking-widest text-[10px]">SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-2xl uppercase shadow-lg transition-all active:scale-95 tracking-widest text-[10px]">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 canvas-area flex items-center justify-center overflow-hidden" ref={containerRef}>
+                        <div
+                            className="bg-white shadow-2xl"
+                            style={{
+                                width: `${canvasSize.width}px`,
+                                height: `${canvasSize.height}px`,
+                                transform: `scale(${scale})`,
+                                transformOrigin: 'center'
+                            }}
+                        >
+                            <svg
+                                ref={svgRef}
+                                width={canvasSize.width}
+                                height={canvasSize.height}
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                className="w-full h-full bg-white"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .font-main-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${styleMode === 'CMU' ? '90px' : '96px'}; fill: ${colors.title}; }
+                                        .leader-line { fill: none; stroke: ${colors.line}; stroke-width: 2px; }
+                                        .step-desc { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 36px; fill: ${colors.textSub}; }
+                                        .svg-text { font-family: ${currentTheme.fontFamily}; }
+                                    `}</style>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="#ffffff" />
+
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    <g transform="translate(-50, 0)">
+                                        <text x="1100" y="150" textAnchor="middle" className="font-main-title">{data.mainTitle}</text>
+                                        <Ribbon />
+                                        <g>
+                                            {data.steps.map((s, i) => <polyline key={i} className="leader-line" points={LINES[i]} />)}
+                                        </g>
+
+                                        {data.steps.map((step, index) => {
+                                            const pos = POSITIONS[index];
+                                            const textAnchor = pos.align === 'right' ? 'end' : 'start';
+                                            const textX = pos.align === 'right' ? pos.x + pos.width - 20 : pos.x + 20;
+                                            const titleLines = wrapTextSVG(step.title, 25);
+                                            const descLines = wrapTextSVG(step.desc, 32);
+                                            const startY = pos.y - 80;
+                                            const titleLineHeight = 44;
+
+                                            return (
+                                                <g key={step.id} className="svg-text">
+                                                    <text x={textX} y={startY} textAnchor={textAnchor} fill={colors.textMain} style={{ fontWeight: 600, fontSize: '40px' }}>
+                                                        {titleLines.map((line, li) => (
+                                                            <tspan key={`t-${li}`} x={textX} dy={li === 0 ? 0 : titleLineHeight}>{line}</tspan>
+                                                        ))}
+                                                    </text>
+
+                                                    <text x={textX} y={startY + (titleLines.length * titleLineHeight) + 15} textAnchor={textAnchor} fill={colors.textSub} className="step-desc" style={{ fontWeight: 400, fontSize: '36px' }}>
+                                                        {descLines.map((line, li) => (
+                                                            <tspan key={`d-${li}`} x={textX} dy={li === 0 ? 0 : 42}>{line}</tspan>
+                                                        ))}
+                                                    </text>
+                                                </g>
+                                            );
+                                        })}
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+
+</html>

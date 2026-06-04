@@ -1,0 +1,498 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IFTrans Replica - Dynamic</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f8fafc;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 380px;
+            height: 100vh;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+            box-shadow: 4px 0 20px rgba(0, 0, 0, 0.05);
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .canvas-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f1f5f9;
+            padding: 40px;
+            height: 100vh;
+        }
+
+        /* ── MODIFIED: width-only, height set per canvas size below ── */
+        .svg-wrapper {
+            background: white;
+            width: 100%;
+            max-width: 1600px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+        }
+
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            margin-bottom: 12px;
+            transition: 0.2s;
+            resize: vertical;
+            background: #f8fafc;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #2563eb;
+            background: white;
+            box-shadow: 0 0 0 2px #bfdbfe;
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+            letter-spacing: 0.05em;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // ── NEW: Canvas size presets ──
+        const CANVAS_SIZES = {
+            '1920x1080': { width: 1920, height: 1080, label: '1920×1080' },
+            '1024x720': { width: 1024, height: 720, label: '1024×720' },
+        };
+
+        const INITIAL_DATA = [
+            { id: 1, title: "Extract\nSemantic\nFeatures", desc: "Use a pre-trained\ntransformer to analyze\ntransaction descriptions" },
+            { id: 2, title: "Construct Class\nPrototypes", desc: "Create prototypes\nfrom labeled\ntransaction samples" },
+            { id: 3, title: "Classify New\nTransactions", desc: "Compare new\ntransactions to prototypes\nfor classification" }
+        ];
+
+        const App = () => {
+            // ── NEW: canvas size state ──
+            const [canvasSizeKey, setCanvasSizeKey] = useState('1920x1080');
+            const canvas = CANVAS_SIZES[canvasSizeKey];
+            const CANVAS_W = canvas.width;
+            const CANVAS_H = canvas.height;
+            const S = CANVAS_W / 1920;
+            const CONTENT_OFFSET_Y = (CANVAS_H - 1080 * S) / 2;
+
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+            };
+
+            const [mainTitle, setMainTitle] = useState("IFTrans Transaction Classification Process");
+            const [steps, setSteps] = useState(INITIAL_DATA);
+            const svgRef = useRef(null);
+
+            const THEME_PALETTE = styleMode === 'CSP' ? [
+                { main: "#003055", fold: "#001a33", border: "#1A496D", numColor: "#ffffff" },
+                { main: "#1A496D", fold: "#0f2e46", border: "#003055", numColor: "#ffffff" },
+                { main: "#003055", fold: "#001a33", border: "#1A496D", numColor: "#ffffff" },
+                { main: "#1A496D", fold: "#0f2e46", border: "#003055", numColor: "#ffffff" },
+            ] : styleMode === 'UMGC' ? [
+                { main: "#008484", fold: "#005a5a", border: "#008484", numColor: "#ffffff" },
+                { main: "#DA1A32", fold: "#8b1122", border: "#DA1A32", numColor: "#ffffff" },
+                { main: "#FDBF38", fold: "#c5921f", border: "#FDBF38", numColor: "#000000" },
+                { main: "#000000", fold: "#300000", border: "#DA1A32", numColor: "#ffffff" },
+            ] : styleMode === 'CMU' ? [
+                { main: "#6A0032", fold: "#4D0023", border: "#6A0032", numColor: "#ffffff" },
+                { main: "#07272D", fold: "#021114", border: "#07272D", numColor: "#ffffff" },
+                { main: "#FFC82E", fold: "#C49A21", border: "#FFC82E", numColor: "#000000" },
+                { main: "#8DB9CA", fold: "#6690A3", border: "#8DB9CA", numColor: "#000000" },
+            ] : styleMode === 'STEVENS' ? [
+                { main: "#A32638", fold: "#6e1826", border: "#A32638", numColor: "#ffffff" },
+                { main: "#363D45", fold: "#1e2328", border: "#363D45", numColor: "#ffffff" },
+                { main: "#7F7F7F", fold: "#595959", border: "#7F7F7F", numColor: "#ffffff" },
+                { main: "#A32638", fold: "#6e1826", border: "#363D45", numColor: "#ffffff" },
+            ] : [
+                { main: "#4285F4", fold: "#2a5cb5", border: "#8ab4f8", numColor: "#000000" },
+                { main: "#1967D2", fold: "#103c7a", border: "#4285F4", numColor: "#000000" },
+                { main: "#001d3d", fold: "#000000", border: "#1967D2", numColor: "#ffffff" },
+                { main: "#0ea5e9", fold: "#0369a1", border: "#7dd3fc", numColor: "#000000" },
+            ];
+
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            });
+
+            const handleUpdate = (id, field, value) => {
+                setSteps(steps.map(s => s.id === id ? { ...s, [field]: value } : s));
+            };
+
+            const addStep = () => {
+                const newId = Math.max(...steps.map(s => s.id), 0) + 1;
+                if (steps.length < 4) {
+                    setSteps([...steps, { id: newId, title: "New Step\nTitle", desc: "Description for the\nnew process step." }]);
+                } else {
+                    alert("Maximum of 4 steps allowed for this layout size.");
+                }
+            };
+
+            const deleteStep = (id) => {
+                if (steps.length > 1) setSteps(steps.filter(s => s.id !== id));
+                else alert("You must have at least one step.");
+            };
+
+            // Layout reasoned in original 1920-wide design space (we scale via <g>)
+            const DESIGN_W = 1920;
+            const CARD_WIDTH = 420;
+
+            const calculateXPositions = () => {
+                const count = steps.length;
+                const totalCardWidth = count * CARD_WIDTH;
+                const availableSpace = DESIGN_W - totalCardWidth;
+                const gap = availableSpace / (count + 1);
+                return steps.map((_, index) => gap + (index * (CARD_WIDTH + gap)));
+            };
+
+            const xPositions = calculateXPositions();
+
+            const buildExportStyle = () => `
+                @import url('${currentTheme.fontUrl}');
+                .font-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize || '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                .font-step-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 36px; fill: #0f172a; }
+                .font-step-desc { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 36px; fill: #0f172a; }
+                .font-number { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: 42px; }
+            `;
+
+            const handleExportPNG = () => {
+                const target = svgRef.current;
+                const svgClone = target.cloneNode(true);
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                svgClone.prepend(styleEl);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const container = document.createElement('div');
+                container.style.position = 'absolute';
+                container.style.left = '-9999px';
+                container.appendChild(svgClone);
+                document.body.appendChild(container);
+
+                html2canvas(svgClone, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas2 => {
+                    document.body.removeChild(container);
+                    const url = canvas2.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `sequential_arrows_${CANVAS_W}x${CANVAS_H}.png`;
+                    a.click();
+                });
+            };
+
+            const downloadSVG = () => {
+                const target = svgRef.current;
+                const svgClone = target.cloneNode(true);
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                svgClone.prepend(styleEl);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svgClone);
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `sequential_arrows_${CANVAS_W}x${CANVAS_H}.svg`;
+                link.click();
+            };
+
+            const Card = ({ data, x, y, index }) => {
+                const theme = THEME_PALETTE[index % THEME_PALETTE.length];
+                const mainColor = data.color || theme.main;
+                const foldColor = data.color ? (([r, g, b]) =>
+                    `rgb(${Math.round(r * .62)},${Math.round(g * .62)},${Math.round(b * .62)})`)(
+                        [parseInt(data.color.slice(1, 3), 16), parseInt(data.color.slice(3, 5), 16), parseInt(data.color.slice(5, 7), 16)]
+                    ) : theme.fold;
+                const borderColor = data.color || theme.border;
+                const numColor = data.color ? '#ffffff' : theme.numColor;
+                const cardW = 420;
+                const cardH = 360;
+                const radius = 20;
+                const borderThickness = 2;
+                const accentThickness = 12;
+                const accentLength = 100;
+
+                const arrowH = 85;
+                const arrowTop = 35;
+                const arrowOverhang = 25;
+                const bodyW = 95;
+                const headW = 45;
+
+                const textStartX = bodyW + headW - arrowOverhang + 25;
+                const lineHeight = 42;
+
+                const titleLines = data.title.split('\n');
+                const titleY = titleLines.length === 2 ? 75 : 65;
+                const descY = 230;
+
+                return (
+                    <g transform={`translate(${x}, ${y})`}>
+                        <path
+                            d={`M -${arrowOverhang} ${arrowTop + arrowH}
+                               L 0 ${arrowTop + arrowH}
+                               L 0 ${arrowTop + arrowH + 35}
+                               L -${arrowOverhang * 0.8} ${arrowTop + arrowH + 20} Z`}
+                            fill={foldColor}
+                        />
+
+                        <rect x="0" y="0" width={cardW} height={cardH} rx={radius} fill="white" stroke={borderColor} strokeWidth={borderThickness} />
+
+                        <path
+                            d={`M ${cardW} ${cardH - accentLength}
+                               L ${cardW} ${cardH - radius}
+                               A ${radius} ${radius} 0 0 1 ${cardW - radius} ${cardH}
+                               L ${cardW - accentLength} ${cardH}`}
+                            stroke={mainColor}
+                            strokeWidth={accentThickness}
+                            fill="none"
+                            strokeLinecap="round"
+                        />
+
+                        <g transform={`translate(-${arrowOverhang}, ${arrowTop})`}>
+                            <path
+                                d={`M 0 0 L ${bodyW} 0 L ${bodyW + headW * 0.2} -${arrowH * 0.1} L ${bodyW + headW} ${arrowH / 2} L ${bodyW + headW * 0.2} ${arrowH + arrowH * 0.1} L ${bodyW} ${arrowH} L 0 ${arrowH} Z`}
+                                fill={mainColor}
+                            />
+                            <text x={bodyW / 2} y={arrowH / 2 + 15} textAnchor="middle" fill={numColor} className="font-number">{index + 1}</text>
+                        </g>
+
+                        <text x={textStartX} y={titleY} className="font-step-title">
+                            {titleLines.map((line, i) => (
+                                <tspan key={i} x={textStartX} dy={i === 0 ? 0 : lineHeight}>{line}</tspan>
+                            ))}
+                        </text>
+
+                        <text x="30" y={descY} className="font-step-desc">
+                            {data.desc.split('\n').map((line, i) => (
+                                <tspan key={i} x="30" dy={i === 0 ? 0 : lineHeight}>{line}</tspan>
+                            ))}
+                        </text>
+                    </g>
+                );
+            };
+
+            // Wrapper aspect ratio matches the selected canvas
+            const wrapperAspect = `${CANVAS_W} / ${CANVAS_H}`;
+
+            return (
+                <div className="flex h-screen">
+                    <div className="sidebar">
+                        <div className="p-6 border-b bg-gray-50 flex flex-col gap-4">
+                            <h2 className="text-xl font-bold text-slate-800 uppercase tracking-tight">Diagram Editor</h2>
+
+                            {/* ── NEW: Canvas Size Toggle ── */}
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(CANVAS_SIZES).map(key => (
+                                        <button
+                                            key={key}
+                                            onClick={() => setCanvasSizeKey(key)}
+                                            className={`flex-1 py-1.5 px-2 rounded text-[10px] font-extrabold uppercase transition-all border-2 ${canvasSizeKey === key ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {CANVAS_SIZES[key].label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-2 px-1 rounded text-[10px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="sidebar-content">
+                            <div className="mb-8">
+                                <label>Main Diagram Title</label>
+                                <textarea value={mainTitle} onChange={(e) => setMainTitle(e.target.value)} rows="2" />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-sm font-bold text-slate-500 uppercase">Process Steps ({steps.length})</h3>
+                                <button
+                                    onClick={addStep}
+                                    disabled={steps.length >= 4}
+                                    className={`px-3 py-1 rounded text-xs font-bold transition flex items-center gap-1 ${steps.length >= 4 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-100 hover:bg-blue-200 text-blue-700'}`}
+                                >
+                                    <i data-lucide="plus" className="w-3 h-3"></i> Add Step
+                                </button>
+                            </div>
+
+                            {steps.map((step, index) => (
+                                <div key={step.id} className="mb-6 p-4 bg-white rounded-lg border border-gray-200 shadow-sm relative group">
+                                    <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b">
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-5 h-5 rounded flex items-center justify-center text-xs text-white font-bold" style={{ backgroundColor: step.color || THEME_PALETTE[index % THEME_PALETTE.length].main }}>
+                                                {index + 1}
+                                            </div>
+                                            <span className="font-bold text-slate-700 text-sm">Step {index + 1}</span>
+                                        </div>
+                                        <button onClick={() => deleteStep(step.id)} className="text-gray-400 hover:text-red-500 transition p-1">
+                                            <i data-lucide="trash-2" className="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                    <label>Step Title</label>
+                                    <textarea value={step.title} onChange={(e) => handleUpdate(step.id, 'title', e.target.value)} rows="2" />
+                                    <label>Description</label>
+                                    <textarea value={step.desc} onChange={(e) => handleUpdate(step.id, 'desc', e.target.value)} rows="3" />
+
+                                    <div style={{ marginTop: '6px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Color</span>
+                                            {step.color && <button onClick={() => setSteps(prev => prev.map(s => s.id === step.id ? { ...s, color: '' } : s))} style={{ fontSize: '10px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer', padding: '0 2px', lineHeight: 1 }} title="Reset to theme color">↺</button>}
+                                        </div>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                            {((window.THEME_PALETTES || {})[styleMode] || (window.THEME_PALETTES || {}).COURSERA || []).map(_c => (
+                                                <button key={_c} onClick={() => setSteps(prev => prev.map(s => s.id === step.id ? { ...s, color: _c } : s))} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: step.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="p-6 border-t border-gray-200 bg-gray-50">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={downloadSVG} className="py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded shadow transition-colors text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className="py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded shadow transition-colors text-[10px] uppercase tracking-widest">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="canvas-container">
+                        <div className="svg-wrapper" style={{ aspectRatio: wrapperAspect }}>
+                            <svg ref={svgRef} viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} className="w-full h-full">
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .font-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize || '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                                        .font-step-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 36px; fill: #0f172a; }
+                                        .font-step-desc { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 36px; fill: #0f172a; }
+                                        .font-number { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: 42px; }
+                                    `}</style>
+                                </defs>
+
+                                {/* Full-canvas background */}
+                                <rect width={CANVAS_W} height={CANVAS_H} fill="white" />
+
+                                {/* ── Everything authored in 1920×1080 design space and uniformly scaled ── */}
+                                <g transform={`translate(0, ${CONTENT_OFFSET_Y}) scale(${S})`}>
+                                    <text x="960" y={currentTheme.titleSize === '40px' ? 120 : 150} textAnchor="middle" className="font-title">
+                                        {mainTitle}
+                                    </text>
+                                    <g transform="translate(0, 50)">
+                                        {steps.map((step, index) => (
+                                            <Card key={step.id} data={step} x={xPositions[index]} y="350" index={index} />
+                                        ))}
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+
+        if (window.lucide) window.lucide.createIcons();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,372 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Responsive Multi-line Process Hierarchy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            overflow: hidden;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-slate-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const themes = window.DESIGN_THEMES || {};
+            const currentTheme = themes[styleMode] || themes.COURSERA || {
+                fontFamily: "'Source Sans Pro', sans-serif",
+                titleSize: '96px',
+                colors: { primary: '#0056d2', secondary: '#3f8dff', title: '#0055d4' }
+            };
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                setData(prev => ({
+                    ...prev,
+                    nodeColors: {
+                        root: null, bridge: null,
+                        leaf1: null, leaf2: null, leaf3: null
+                    }
+                }));
+            };
+
+            const [data, setData] = useState({
+                mainTitle: "AI-Powered Review Summarization Process",
+                rootNode: "Customer Feedback",
+                bridgeNode: "Generative AI",
+                leaf1: "Reliability",
+                leaf2: "Comfort",
+                leaf3: "Price",
+                offsets: {
+                    title: { x: 0, y: 0 },
+                    root: { x: 0, y: 0 },
+                    bridge: { x: 0, y: 0 },
+                    leaf1: { x: 0, y: 0 },
+                    leaf2: { x: 0, y: 0 },
+                    leaf3: { x: 0, y: 0 }
+                },
+                nodeColors: {
+                    root: null, bridge: null,
+                    leaf1: null, leaf2: null, leaf3: null
+                }
+            });
+
+            useEffect(() => {
+                if (currentTheme.fontUrl) {
+                    const linkId = 'theme-font-link';
+                    let link = document.getElementById(linkId);
+                    if (!link) {
+                        link = document.createElement('link');
+                        link.id = linkId;
+                        link.rel = 'stylesheet';
+                        document.head.appendChild(link);
+                    }
+                    link.href = currentTheme.fontUrl;
+                }
+            }, [styleMode]);
+
+            const getLines = (text, maxChars) => {
+                if (!text) return [];
+                const words = text.split(' ');
+                let lines = [];
+                let currentLine = words[0] || "";
+                for (let i = 1; i < words.length; i++) {
+                    if ((currentLine + " " + words[i]).length < maxChars) {
+                        currentLine += " " + words[i];
+                    } else {
+                        lines.push(currentLine);
+                        currentLine = words[i];
+                    }
+                }
+                if (currentLine) lines.push(currentLine);
+                return lines;
+            };
+
+            const nodeMetrics = useMemo(() => {
+                const process = (text, type) => {
+                    const limits = { root: 25, bridge: 22, leaf: 15 };
+                    const lines = getLines(text, limits[type]);
+                    const lineHeight = 45;
+                    const padding = 50;
+                    const height = Math.max(88, (lines.length * lineHeight) + padding);
+                    const width = type === 'leaf' ? 280 : 420;
+                    return { lines, height, width };
+                };
+
+                return {
+                    root: process(data.rootNode, 'root'),
+                    bridge: process(data.bridgeNode, 'bridge'),
+                    leaf1: process(data.leaf1, 'leaf'),
+                    leaf2: process(data.leaf2, 'leaf'),
+                    leaf3: process(data.leaf3, 'leaf')
+                };
+            }, [data]);
+
+            const handleNudge = (key, axis, val) => {
+                setData(prev => ({
+                    ...prev,
+                    offsets: { ...prev.offsets, [key]: { ...prev.offsets[key], [axis]: parseInt(val) || 0 } }
+                }));
+            };
+
+            const setNodeColor = (key, c) => {
+                setData(prev => ({
+                    ...prev,
+                    nodeColors: { ...prev.nodeColors, [key]: c }
+                }));
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('process-svg');
+                html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'process_hierarchy.png';
+                    a.click();
+                });
+            };
+
+            const handleExport = () => {
+                const svgClone = document.getElementById('process-svg').cloneNode(true);
+                if (!svgClone.getAttribute('xmlns')) svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                const styleEl = document.createElement('style');
+                styleEl.textContent = `
+                    @import url('${currentTheme.fontUrl || ''}');
+                    .cls-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize || '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                    .cls-text { fill: #ffffff; font-family: ${currentTheme.fontFamily}; font-size: 40px; font-weight: 400; }
+                    .cls-line { fill: none; stroke: #404b61; stroke-miterlimit: 10; stroke-width: 2px; }
+                    .cls-arrow { fill: #404b61; }
+                `;
+                svgClone.prepend(styleEl);
+                const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svgClone)], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'process-hierarchy.svg';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            };
+
+            const RenderBox = ({ x, y, metrics, color, offset }) => (
+                <g>
+                    <rect
+                        fill={color}
+                        x={x - metrics.width / 2}
+                        y={y}
+                        width={metrics.width}
+                        height={metrics.height}
+                        rx="10" ry="10"
+                    />
+                    <text x={x + offset.x} y={y + 58 + offset.y} textAnchor="middle" className="cls-text">
+                        {metrics.lines.map((line, i) => (
+                            <tspan key={i} x={x + offset.x} dy={i === 0 ? 0 : "1.2em"}>{line}</tspan>
+                        ))}
+                    </text>
+                </g>
+            );
+
+            const rootColor = data.nodeColors.root || currentTheme.colors.primary;
+            const bridgeColor = data.nodeColors.bridge || currentTheme.colors.secondary || currentTheme.colors.primary;
+            const leaf1Color = data.nodeColors.leaf1 || currentTheme.colors.secondary || currentTheme.colors.primary;
+            const leaf2Color = data.nodeColors.leaf2 || currentTheme.colors.secondary || currentTheme.colors.primary;
+            const leaf3Color = data.nodeColors.leaf3 || currentTheme.colors.secondary || currentTheme.colors.primary;
+            const titleY = styleMode === 'COURSERA' ? 170 : 120;
+
+            const NODE_ITEMS = [
+                { label: "Root Level", key: "rootNode", offset: "root", colorKey: "root", color: rootColor },
+                { label: "Bridge Level", key: "bridgeNode", offset: "bridge", colorKey: "bridge", color: bridgeColor },
+                { label: "Leaf 1", key: "leaf1", offset: "leaf1", colorKey: "leaf1", color: leaf1Color },
+                { label: "Leaf 2", key: "leaf2", offset: "leaf2", colorKey: "leaf2", color: leaf2Color },
+                { label: "Leaf 3", key: "leaf3", offset: "leaf3", colorKey: "leaf3", color: leaf3Color }
+            ];
+
+            return (
+                <div className="flex h-screen overflow-hidden">
+                    <aside className="w-[400px] bg-white border-r flex flex-col shadow-2xl z-20 p-6 overflow-y-auto hide-scrollbar">
+                        <h1 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">Multi-line Designer</h1>
+
+                        <div className="mb-3">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1920 x 1080
+                                </button>
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1024 x 720
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                            <div className="flex gap-2">
+                                {Object.keys(themes).map(mode => (
+                                    <button
+                                        key={mode}
+                                        onClick={() => applyThemePalette(mode)}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {themes[mode].name.split(' ')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-6">
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Main Title</label>
+                                <textarea className="w-full p-2 border rounded text-sm font-semibold" value={data.mainTitle} onChange={e => setData(prev => ({ ...prev, mainTitle: e.target.value }))} />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(currentTheme.colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {NODE_ITEMS.map(item => (
+                                <div key={item.key} className="p-4 bg-slate-50 rounded-xl border space-y-3">
+                                    <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">{item.label}</label>
+                                    <textarea className="w-full p-2 border rounded text-sm h-16" value={data[item.key]} onChange={e => setData(prev => ({ ...prev, [item.key]: e.target.value }))} />
+                                    <div className="flex gap-2">
+                                        <input type="number" className="w-1/2 p-1 border text-xs rounded text-center" placeholder="Nudge X" value={data.offsets[item.offset].x} onChange={e => handleNudge(item.offset, 'x', e.target.value)} />
+                                        <input type="number" className="w-1/2 p-1 border text-xs rounded text-center" placeholder="Nudge Y" value={data.offsets[item.offset].y} onChange={e => handleNudge(item.offset, 'y', e.target.value)} />
+                                    </div>
+
+                                    {window.THEME_PALETTES && (
+                                        <div style={{ marginTop: '6px' }}>
+                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                    <button key={_c} onClick={() => setNodeColor(item.colorKey, _c)} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: data.nodeColors[item.colorKey] === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExport} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl transition-all shadow-lg active:scale-95 text-[10px] uppercase tracking-widest">SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl transition-all shadow-lg active:scale-95 text-[10px] uppercase tracking-widest">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 bg-slate-200 p-8 flex items-center justify-center overflow-hidden">
+                        <div
+                            className="bg-white shadow-2xl"
+                            style={{
+                                width: '100%',
+                                maxWidth: '1200px',
+                                aspectRatio: `${canvasSize.width} / ${canvasSize.height}`
+                            }}
+                        >
+                            <svg
+                                id="process-svg"
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                className="w-full h-full block bg-white"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl || ''}');
+                                        .cls-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize || '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                                        .cls-text { fill: #ffffff; font-family: ${currentTheme.fontFamily}; font-size: 40px; font-weight: 400; }
+                                        .cls-line { fill: none; stroke: #404b61; stroke-miterlimit: 10; stroke-width: 2px; }
+                                        .cls-arrow { fill: #404b61; }
+                                    `}</style>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="#ffffff" />
+
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    {/* Brand Background Accents */}
+                                    {styleMode !== 'COURSERA' && (
+                                        <>
+                                            <path d="M0,0 L400,0 L0,400 Z" fill={currentTheme.colors.primary} opacity="0.06" />
+                                            <path d="M1920,1080 L1520,1080 L1920,680 Z" fill={currentTheme.colors.secondary} opacity="0.08" />
+                                        </>
+                                    )}
+
+                                    {/* Static Connectors */}
+                                    <g id="Connectors">
+                                        <line className="cls-line" x1="960" y1="421" x2="960" y2="551" />
+                                        <polygon className="cls-arrow" points="951.67 545.34 960 548.88 968.33 545.34 960 565.09 951.67 545.34" />
+                                        <line className="cls-line" x1="960" y1="656.69" x2="960" y2="787.15" />
+                                        <polygon className="cls-arrow" points="951.67 780.83 960 784.37 968.33 780.83 960 800.58 951.67 780.83" />
+                                        <polyline className="cls-line" points="645.96 787.15 645.96 723.79 1274.04 723.79 1274.04 787.15" />
+                                        <polygon className="cls-arrow" points="654.29 780.83 645.96 784.37 637.63 780.83 645.96 800.58 654.29 780.83" />
+                                        <polygon className="cls-arrow" points="1265.71 780.83 1274.04 784.37 1282.37 780.83 1274.04 800.58 1265.71 780.83" />
+                                    </g>
+
+                                    <RenderBox x={960} y={330} metrics={nodeMetrics.root} color={rootColor} offset={data.offsets.root} />
+                                    <RenderBox x={960} y={568} metrics={nodeMetrics.bridge} color={bridgeColor} offset={data.offsets.bridge} />
+                                    <RenderBox x={645.96} y={806} metrics={nodeMetrics.leaf1} color={leaf1Color} offset={data.offsets.leaf1} />
+                                    <RenderBox x={960} y={806} metrics={nodeMetrics.leaf2} color={leaf2Color} offset={data.offsets.leaf2} />
+                                    <RenderBox x={1274.04} y={806} metrics={nodeMetrics.leaf3} color={leaf3Color} offset={data.offsets.leaf3} />
+
+                                    <text x={960 + data.offsets.title.x} y={titleY + data.offsets.title.y} textAnchor="middle" className="cls-title">{data.mainTitle}</text>
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

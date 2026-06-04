@@ -1,0 +1,723 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quadrant Lightbulb Design Tool</title>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .sidebar-scroll::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background: #1e293b;
+            width: 800px;
+            max-height: 80vh;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            color: #f8fafc;
+            border: 1px solid #334155;
+        }
+
+        .modal-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e293b;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            background: #0f172a;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            background: #334155;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+        }
+
+        .icon-btn img {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+            filter: brightness(0) invert(1);
+            opacity: 0.9;
+        }
+
+        .icon-btn:hover img {
+            opacity: 1;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 500;
+        }
+
+        .icon-btn:hover .icon-label {
+            color: #ffffff;
+        }
+
+        .modal-search {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            background: #1e293b;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #334155;
+            color: #ffffff;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            background: #0f172a;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+        }
+
+        .search-input::placeholder {
+            color: #64748b;
+        }
+    </style>
+    <script src="png_export.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-gray-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect, useMemo } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const IconLayers = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const UploadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [filter, setFilter] = useState('');
+            if (!isOpen) return null;
+            const manifest = window.ICON_MANIFEST || {};
+            const keys = Object.keys(manifest).filter(k => k.toLowerCase().includes(filter.toLowerCase()));
+
+            return (
+                <div className="modal-overlay" style={{ display: 'flex' }} onClick={onClose}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h3 className="font-bold text-lg text-white">Select Icon</h3>
+                            <button onClick={onClose} className="text-2xl font-bold text-gray-400 hover:text-white transition-colors">&times;</button>
+                        </div>
+                        <div className="modal-search">
+                            <input type="text" className="search-input" placeholder="Search icons..." value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus />
+                        </div>
+                        <div className="modal-body icon-grid">
+                            {keys.length > 0 ? keys.map(filename => (
+                                <div key={filename} className="icon-btn" onClick={() => onSelect(filename)}>
+                                    <img src={`icons/${filename}`} alt={filename} />
+                                    <div className="icon-label">{filename.replace('.svg', '')}</div>
+                                </div>
+                            )) : (
+                                <div className="col-span-8 text-center text-gray-400 py-8">No icons found</div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const DesignGenerator = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const themes = window.DESIGN_THEMES || {};
+            const currentTheme = themes[styleMode] || themes.COURSERA || {
+                fontFamily: "'Source Sans Pro', sans-serif",
+                titleSize: '96px',
+                fontUrl: 'https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap',
+                colors: { primary: '#0056d2', secondary: '#3f8dff', title: '#0055d4' }
+            };
+
+            const [texts, setTexts] = useState({
+                title: "Device-specific Settings",
+                label1: "Docker Environments",
+                label2: "Browser Stack",
+                label3: "Sauce Labs",
+                label4: "Real Devices",
+                label5: "Emulators"
+            });
+
+            const [uploadedIcons, setUploadedIcons] = useState({ icon1: null, icon2: null, icon3: null, icon4: null, icon5: null });
+            const [libraryIcons, setLibraryIcons] = useState({ icon1: null, icon2: null, icon3: null, icon4: null, icon5: null });
+            const [iconScales, setIconScales] = useState({ icon1: 1.1, icon2: 1.1, icon3: 1.1, icon4: 1.1, icon5: 1.1 });
+            const [iconStrokeWidths, setIconStrokeWidths] = useState({ icon1: 1.5, icon2: 1.5, icon3: 1.5, icon4: 1.5, icon5: 1.5 });
+
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [activeIconKey, setActiveIconKey] = useState(null);
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+            };
+
+            useEffect(() => {
+                if (currentTheme.fontUrl) {
+                    const linkId = 'theme-font-link';
+                    let link = document.getElementById(linkId);
+                    if (!link) {
+                        link = document.createElement('link');
+                        link.id = linkId;
+                        link.rel = 'stylesheet';
+                        document.head.appendChild(link);
+                    }
+                    link.href = currentTheme.fontUrl;
+                }
+            }, [styleMode]);
+
+            const openModal = (key) => {
+                setActiveIconKey(key);
+                setIsModalOpen(true);
+            };
+
+            const handleLibraryIconSelect = (filename) => {
+                if (!activeIconKey) return;
+                const rawContent = window.ICON_MANIFEST[filename];
+                let processed = rawContent
+                    .replace(/<\?xml.*?\?>/gi, '')
+                    .replace(/<!DOCTYPE[^>]*>/gi, '')
+                    .replace(/fill="(?!none)[^"]*"/gi, 'fill="none"')
+                    .replace(/stroke="[^"]*"/gi, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/gi, '')
+                    .replace(/width="[^"]*"/gi, '')
+                    .replace(/height="[^"]*"/gi, '')
+                    .replace('<svg', '<svg width="24" height="24"');
+
+                setLibraryIcons(prev => ({ ...prev, [activeIconKey]: processed }));
+                setUploadedIcons(prev => ({ ...prev, [activeIconKey]: null }));
+                setIsModalOpen(false);
+            };
+
+            const clearIcon = (key) => {
+                setLibraryIcons(prev => ({ ...prev, [key]: null }));
+                setUploadedIcons(prev => ({ ...prev, [key]: null }));
+            };
+
+            const updateIconScale = (key, scale) => setIconScales(prev => ({ ...prev, [key]: scale }));
+            const updateIconStrokeWidth = (key, scale) => setIconStrokeWidths(prev => ({ ...prev, [key]: scale }));
+
+            const svgRef = useRef(null);
+
+            const handleTextChange = (e) => {
+                const { name, value } = e.target;
+                setTexts(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleIconUpload = (e, key) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        setUploadedIcons(prev => ({ ...prev, [key]: reader.result }));
+                        setLibraryIcons(prev => ({ ...prev, [key]: null }));
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleExportPNG = () => {
+                html2canvas(svgRef.current, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'quadrant_lightbulb.png';
+                    a.click();
+                });
+            };
+
+            const downloadSVG = () => {
+                const svgClone = svgRef.current.cloneNode(true);
+                if (!svgClone.getAttribute('xmlns')) svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                const style = document.createElement('style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl}');
+                    .cls-4 { font-family: ${currentTheme.fontFamily}; font-size: ${currentTheme.titleSize || '96px'}; font-weight: 600; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; text-anchor: middle; }
+                    .cls-56 { font-family: ${currentTheme.fontFamily}; font-size: 40px; font-weight: 400; fill: ${currentTheme.colors.text || '#404b61'}; }
+                `;
+                svgClone.prepend(style);
+                const svgData = new XMLSerializer().serializeToString(svgClone);
+                const blob = new Blob(['<?xml version="1.0" standalone="no"?>\n' + svgData], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "quadrant_lightbulb.svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            return (<>
+                <div className="flex h-screen w-full">
+                    <div className="w-[30%] bg-white border-r border-gray-200 flex flex-col shadow-lg z-10">
+                        <div className="p-6 border-b border-gray-100">
+                            <h2 className="text-xl font-bold text-gray-800 mb-3">Design Controls</h2>
+
+                            <div className="mb-3">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(themes).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {themes[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-6 sidebar-scroll">
+                            <div>
+                                <label className="block text-xs font-bold text-blue-600 uppercase mb-2">Main Title (96px)</label>
+                                <input
+                                    type="text"
+                                    name="title"
+                                    value={texts.title}
+                                    onChange={handleTextChange}
+                                    className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none font-semibold"
+                                />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(currentTheme.colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div style={{ marginTop: '8px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Icon Stroke Width</label>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <input type="range" min="0.5" max="8" step="0.5" value={iconStrokeWidth} onChange={e => setIconStrokeWidth(parseFloat(e.target.value))} style={{ flex: 1, accentColor: '#3b82f6' }} />
+                                        <span style={{ fontSize: '11px', color: '#64748b', minWidth: '36px' }}>{iconStrokeWidth}px</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr />
+
+                            {[1, 2, 3, 4, 5].map((num) => (
+                                <div key={num} className="p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-3">
+                                    <label className="block text-xs font-bold text-gray-600 uppercase">Slot {num} (40px)</label>
+                                    <input
+                                        type="text"
+                                        name={`label${num}`}
+                                        value={texts[`label${num}`]}
+                                        onChange={handleTextChange}
+                                        className="w-full p-2 border border-gray-300 rounded text-sm bg-white"
+                                    />
+                                    <div className="space-y-3">
+                                        {(libraryIcons[`icon${num}`] || uploadedIcons[`icon${num}`]) ? (
+                                            <div className="space-y-2">
+                                                <div className="flex items-center gap-2 bg-white p-2 rounded border">
+                                                    <div className="w-10 h-10 border rounded flex items-center justify-center p-1 bg-slate-50 overflow-hidden">
+                                                        {libraryIcons[`icon${num}`] ? <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(libraryIcons[`icon${num}`], iconStrokeWidth) }} className="w-full h-full text-blue-600" /> : <img src={uploadedIcons[`icon${num}`]} className="w-full h-full object-contain" />}
+                                                    </div>
+                                                    <button onClick={() => openModal(`icon${num}`)} className="text-[10px] text-blue-500 hover:underline font-bold uppercase transition">Change</button>
+                                                    <button onClick={() => clearIcon(`icon${num}`)} className="text-[10px] text-red-500 hover:underline font-bold uppercase px-2 transition">Remove</button>
+                                                </div>
+                                                <div className="flex items-center gap-2 px-1">
+                                                    <label className="text-[10px] text-gray-400 font-bold uppercase">Scale</label>
+                                                    <input
+                                                        type="range" min="0.5" max="3" step="0.1"
+                                                        value={iconScales[`icon${num}`]}
+                                                        onChange={(e) => updateIconScale(`icon${num}`, parseFloat(e.target.value))}
+                                                        className="flex-1 h-1 accent-blue-500"
+                                                    />
+                                                    <span className="text-[10px] text-gray-500 w-8">{iconScales[`icon${num}`].toFixed(1)}x</span>
+                                                </div>
+                                                {!uploadedIcons[`icon${num}`] && (
+                                                    <div className="flex items-center gap-2 px-1" style={{ marginTop: '4px' }}>
+                                                        <label className="text-[10px] text-gray-400 font-bold uppercase" style={{ minWidth: '36px' }}>Stroke</label>
+                                                        <input type="range" min="0.5" max="6" step="0.5" value={iconStrokeWidths[`icon${num}`]} onChange={(e) => updateIconStrokeWidth(`icon${num}`, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-500" />
+                                                        <span className="text-[10px] text-gray-500 w-8">{iconStrokeWidths[`icon${num}`]}</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div className="flex gap-2">
+                                                <button
+                                                    onClick={() => openModal(`icon${num}`)}
+                                                    className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-1.5 rounded cursor-pointer font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1"
+                                                >
+                                                    <IconLayers /> LIBRARY
+                                                </button>
+                                                <label className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-1.5 rounded cursor-pointer font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1">
+                                                    <UploadIcon /> UPLOAD
+                                                    <input type="file" className="hidden" accept="image/*" onChange={(e) => handleIconUpload(e, `icon${num}`)} />
+                                                </label>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="p-6 border-t bg-gray-50">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={downloadSVG} className="py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold transition-colors shadow-md text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className="py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold transition-colors shadow-md text-[10px] uppercase tracking-widest">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="w-[70%] bg-slate-200 flex items-center justify-center p-12">
+                        <div
+                            className="bg-white shadow-2xl rounded-sm flex items-center justify-center overflow-hidden"
+                            style={{
+                                width: '100%',
+                                maxWidth: '1400px',
+                                aspectRatio: `${canvasSize.width} / ${canvasSize.height}`
+                            }}
+                        >
+                            <svg
+                                ref={svgRef}
+                                xmlns="http://www.w3.org/2000/svg"
+                                xmlnsXlink="http://www.w3.org/1999/xlink"
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                className="w-full h-full block"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .cls-1 { fill: ${styleMode === 'COURSERA' ? '#3378db' : currentTheme.colors.primary}; }
+                                        .cls-4 { font-family: ${currentTheme.fontFamily}; font-size: ${currentTheme.titleSize || '96px'}; font-weight: 600; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; text-anchor: middle; }
+                                        .cls-5 { fill: ${currentTheme.colors.primary}; }
+                                        .cls-7 { stroke: #fff; fill: none; stroke-width: 3px; }
+                                        .cls-8, .cls-9, .cls-10, .cls-11 { fill: none; }
+                                        .cls-9, .cls-53 { stroke: ${(titleColorOverride || currentTheme.colors.title) || '#000'}; stroke-linecap: round; stroke-linejoin: round; }
+                                        .cls-10 { stroke: ${currentTheme.colors.primary}; stroke-width: 3px; stroke-miterlimit: 10; opacity: .1; }
+                                        .cls-11 { stroke: ${currentTheme.colors.secondary || '#404b61'}; stroke-width: 4px; stroke-miterlimit: 10; }
+                                        .cls-46 { fill: ${currentTheme.colors.secondary || '#404b61'}; }
+                                        .cls-49 { fill: #f2f2f2; }
+                                        .cls-51 { isolation: isolate; }
+                                        .cls-52 { fill: ${currentTheme.colors.secondary || '#1a67d7'}; }
+                                        .cls-53 { fill: #ffc936; }
+                                        .cls-55 { fill: ${currentTheme.colors.primary}; }
+                                        .cls-56 { font-family: ${currentTheme.fontFamily}; font-size: 40px; font-weight: 400; fill: ${currentTheme.colors.text || '#404b61'}; }
+                                        .cls-62 { fill: #0f1114; }
+                                        .cls-36 { fill: #ffffff; }
+                                        .cls-67 { fill: ${currentTheme.colors.primary}; }
+                                        .cls-38, .cls-39 { fill: ${currentTheme.colors.secondary || currentTheme.colors.primary}; }
+                                    `}</style>
+                                    <clipPath id="bgCanvasClip"><rect width={canvasSize.width} height={canvasSize.height} /></clipPath>
+                                    <clipPath id="clippath"><rect x="-1992.88" width="1920" height="1080" /></clipPath>
+                                    <clipPath id="clippath-1"><rect x="-2529.28" y="-174.24" width="3662" height="1360" /></clipPath>
+                                    <clipPath id="clippath-2"><rect width="1920" height="1080" /></clipPath>
+                                    <clipPath id="clippath-3"><rect x="-536.41" y="-174.24" width="3662" height="1360" /></clipPath>
+
+                                    <linearGradient id="grad29" x1="376.86" y1="511.8" x2="1346.61" y2="511.8" gradientTransform="translate(263.57 19.6) rotate(45)" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#e6e6e6" /></linearGradient>
+                                    <linearGradient id="grad29_2" xlinkHref="#grad29" x1="1243.11" y1="-1906.59" x2="2212.86" y2="-1906.59" gradientTransform="translate(2086.02 -300.47) rotate(-135)" />
+                                    <linearGradient id="grad71" x1="-239.09" y1="186.78" x2="730.66" y2="186.78" gradientTransform="translate(263.57 19.6) rotate(45)" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#000" /><stop offset="1" stopColor="#fff" /></linearGradient>
+                                    <linearGradient id="grad71_2" xlinkHref="#grad71" x1="-1429.4" y1="1919.29" x2="-459.65" y2="1919.29" gradientTransform="translate(-2103.55 1258.22) rotate(-135)" />
+                                    <linearGradient id="grad71_3" xlinkHref="#grad71" x1="-1806.1" y1="2771.16" x2="-836.36" y2="2771.16" gradientTransform="translate(-2103.55 1258.22) rotate(-135)" />
+                                    <linearGradient id="grad68" x1="-159.01" y1="1052.43" x2="2383.15" y2="1052.43" gradientTransform="translate(-1722.7 -546.91) scale(.87 1)" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#000" /><stop offset="1" stopColor="#1f1f1f" /></linearGradient>
+                                    <linearGradient id="grad68_2" xlinkHref="#grad68" x1="-713.91" y1="-147.58" x2="1828.24" y2="-147.58" gradientTransform="translate(-293.98 408.08) scale(.87 1)" />
+                                    <linearGradient id="grad29_3" xlinkHref="#grad29" x1="862.66" y1="209.85" x2="1832.41" y2="209.85" />
+                                    <linearGradient id="grad29_4" xlinkHref="#grad29" x1="-168.81" y1="-224.85" x2="800.94" y2="-224.85" />
+                                    <linearGradient id="grad29_5" xlinkHref="#grad29" x1="-166.08" y1="-497.4" x2="803.67" y2="-497.4" gradientTransform="translate(2086.02 -300.47) rotate(-135)" />
+                                    <linearGradient id="grad29_6" xlinkHref="#grad29" x1="-204.42" y1="-2477.65" x2="765.33" y2="-2477.65" gradientTransform="translate(2086.02 -300.47) rotate(-135)" />
+                                    <linearGradient id="grad29_7" xlinkHref="#grad29" x1="755.84" y1="-2268.34" x2="1725.59" y2="-2268.34" gradientTransform="translate(2086.02 -300.47) rotate(-135)" />
+                                    <linearGradient id="grad71_4" xlinkHref="#grad71" x1="-614.2" y1="162.66" x2="355.55" y2="162.66" />
+                                    <linearGradient id="grad71_5" xlinkHref="#grad71" x1="1170.1" y1="-1222.41" x2="2139.85" y2="-1222.41" />
+                                    <linearGradient id="grad71_6" xlinkHref="#grad71" x1="-2838.59" y1="3328.48" x2="-1868.84" y2="3328.48" gradientTransform="translate(-2103.55 1258.22) rotate(-135)" />
+                                    <linearGradient id="grad71_7" xlinkHref="#grad71" x1="-1715.51" y1="2110.63" x2="-745.76" y2="2110.63" gradientTransform="translate(-2103.55 1258.22) rotate(-135)" />
+                                    <linearGradient id="grad68_3" xlinkHref="#grad68" x1="-1458.69" y1="-23.22" x2="1083.44" y2="-23.22" gradientTransform="translate(-247.07 1029.78) scale(.7 1)" />
+                                    <linearGradient id="grad68_4" xlinkHref="#grad68" x1="-1775.55" y1="-356.76" x2="766.6" y2="-356.76" gradientTransform="translate(1679.35 862.26) scale(.87 1)" />
+                                    <linearGradient id="grad68_5" xlinkHref="#grad68" x1="902.63" y1="1261.61" x2="3444.79" y2="1261.61" gradientTransform="translate(289.72 -1001.1) scale(.87 1)" />
+                                    <linearGradient id="grad68_6" xlinkHref="#grad68" x1="-444.71" y1="321.85" x2="2097.45" y2="321.85" gradientTransform="translate(-30.77 104.65) scale(.87 1)" />
+                                    <linearGradient id="grad68_7" xlinkHref="#grad68" x1="-1304.54" y1="-662.45" x2="1237.62" y2="-662.45" gradientTransform="translate(-507.24 922.94) scale(.87 1)" />
+                                </defs>
+
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="#ffffff" />
+
+                                {/* Background layers — stretched proportionally to fill the canvas, clipped to canvas bounds */}
+                                <g clipPath="url(#bgCanvasClip)">
+                                    <g transform={`scale(${canvasSize.width / 1920}, ${canvasSize.height / 1080})`}>
+                                        <g className="cls-51">
+                                            <g id="Color_code">
+                                                <g clipPath="url(#clippath)">
+                                                    <g clipPath="url(#clippath-1)">
+                                                        <rect className="cls-49" x="-2529.28" y="-174.24" width="3662" height="1360" />
+                                                        <circle fill="url(#grad29)" cx="511.01" cy="990.83" r="484.87" style={{ mixBlendMode: 'multiply' }} />
+                                                        <circle fill="url(#grad29_2)" cx="-483.99" cy="-174.17" r="484.87" style={{ mixBlendMode: 'multiply' }} />
+                                                        <circle fill="url(#grad71)" cx="305.29" cy="325.46" r="484.87" style={{ mixBlendMode: 'screen' }} />
+                                                        <circle fill="url(#grad71_2)" cx="-78.55" cy="568.96" r="484.87" style={{ mixBlendMode: 'screen' }} />
+                                                        <circle fill="url(#grad71_3)" cx="790.18" cy="232.97" r="484.87" style={{ mixBlendMode: 'screen' }} />
+                                                        <rect fill="url(#grad68)" x="-1861.31" y="397.5" width="2216.05" height="216" transform="translate(-928.49 1395.6) rotate(135)" style={{ mixBlendMode: 'screen' }} />
+                                                        <rect fill="url(#grad68_2)" x="-916.31" y="152.5" width="2216.05" height="216" transform="translate(-128.05 211.86) rotate(-45)" style={{ mixBlendMode: 'screen' }} />
+                                                    </g>
+                                                </g>
+                                            </g>
+
+                                            <g id="BG">
+                                                <g clipPath="url(#clippath-2)">
+                                                    <g clipPath="url(#clippath-3)">
+                                                        <rect className="cls-49" x="-536.41" y="-174.24" width="3662" height="1360" />
+                                                        <circle fill="url(#grad29_3)" cx="1068.03" cy="1120.83" r="484.87" style={{ mixBlendMode: 'multiply' }} />
+                                                        <circle fill="url(#grad29_4)" cx="646.05" cy="84.1" r="484.87" style={{ mixBlendMode: 'multiply' }} />
+                                                        <circle fill="url(#grad29_5)" cx="1508.89" cy="-174.17" r="484.87" style={{ mixBlendMode: 'multiply' }} />
+                                                        <circle fill="url(#grad29_6)" cx="135.77" cy="1253.17" r="484.87" style={{ mixBlendMode: 'multiply' }} />
+                                                        <circle fill="url(#grad29_7)" cx="-395.23" cy="426.17" r="484.87" style={{ mixBlendMode: 'multiply' }} />
+                                                        <circle fill="url(#grad71_4)" cx="57.1" cy="43.17" r="484.87" style={{ mixBlendMode: 'screen' }} />
+                                                        <circle fill="url(#grad71_5)" cx="2298.17" cy="325.46" r="484.87" style={{ mixBlendMode: 'screen' }} />
+                                                        <circle fill="url(#grad71_6)" cx="1914.33" cy="568.96" r="484.87" style={{ mixBlendMode: 'screen' }} />
+                                                        <circle fill="url(#grad71_7)" cx="259.06" cy="635.97" r="484.87" style={{ mixBlendMode: 'screen' }} />
+                                                        <rect fill="url(#grad68_3)" x="-1268.62" y="898.56" width="1780.3" height="216" transform="translate(-822.6 27.2) rotate(-45)" style={{ mixBlendMode: 'screen' }} />
+                                                        <rect fill="url(#grad68_4)" x="131.57" y="397.5" width="2216.05" height="216" transform="translate(2473.56 -13.58) rotate(135)" style={{ mixBlendMode: 'screen' }} />
+                                                        <rect fill="url(#grad68_5)" x="1076.57" y="152.5" width="2216.05" height="216" transform="translate(455.65 1621.04) rotate(-45)" style={{ mixBlendMode: 'screen' }} />
+                                                        <rect fill="url(#grad68_6)" x="-418.43" y="318.5" width="2216.05" height="216" transform="translate(-99.6 612.53) rotate(-45)" style={{ mixBlendMode: 'screen' }} />
+                                                        <rect fill="url(#grad68_7)" x="-1644.43" y="152.5" width="2216.05" height="216" transform="translate(-341.31 -303) rotate(-45)" style={{ mixBlendMode: 'screen' }} />
+                                                    </g>
+                                                    <rect className="cls-36" x="-83.59" y="-83.84" width="2071.15" height="1216.34" />
+                                                </g>
+                                            </g>
+                                        </g>
+                                    </g>
+                                </g>
+
+                                {/* Lightbulb design — proportional scale */}
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    <g className="cls-51">
+                                        <g id="quad_5">
+                                            <g id="bulb_base">
+                                                <path className="cls-53" d="M937.19,888.59c3.11,7.29,12.4,12.57,23.39,12.57s20.28-5.28,23.39-12.57c-6.85,1.83-14.85,2.9-23.39,2.9s-16.54-1.07-23.39-2.9Z" />
+                                                <path className="cls-53" d="M914.78,872.2c1.69,10.79,21.54,19.29,45.8,19.29s44.13-8.52,45.8-19.29c-10.76,3.06-27.27,5.01-45.8,5.01s-35.06-1.96-45.8-5.01Z" />
+                                                <path className="cls-53" d="M893.38,784.33c-5.51,6.38-8.63,11.97-8.63,14.86,0,2.04,1.57,4,4.41,5.83,3.74,2.38,4.98,7.2,2.77,11.04-1.35,2.35-2.06,4.3-2.06,5.64,0,2.06,1.71,4.04,4.8,5.85,3.84,2.24,5.35,7.11,3.15,10.99-1.21,2.12-1.85,3.89-1.85,5.1,0,1.87,1.53,3.64,4.3,5.3,3.79,2.24,4.87,7.15,2.85,11.04-.82,1.58-1.26,2.9-1.26,3.84,0,7.4,26.29,13.39,58.69,13.39s58.69-5.99,58.69-13.39c0-.94-.43-2.26-1.26-3.84-2.03-3.89-.92-8.8,2.85-11.04,2.77-1.64,4.3-3.43,4.3-5.3,0-1.21-.64-2.97-1.85-5.1-2.21-3.86-.69-8.73,3.15-10.99,3.11-1.81,4.8-3.79,4.8-5.85,0-1.33-.71-3.29-2.06-5.64-2.21-3.84-.96-8.68,2.77-11.04,2.86-1.81,4.41-3.79,4.41-5.83,0-2.9-3.15-8.48-8.66-14.86-12.66,5.51-37.97,9.28-67.16,9.28s-54.5-3.77-67.16-9.28Z" />
+
+                                                <path className="cls-9" d="M895.98,843.65c0,8.14,28.92,14.74,64.6,14.74s64.6-6.6,64.6-14.74" />
+                                                <path className="cls-9" d="M889.88,821.72c0,8.91,31.66,16.13,70.7,16.13s70.7-7.22,70.7-16.13" />
+                                                <path className="cls-9" d="M884.76,799.2c0,9.55,33.95,17.3,75.82,17.3s75.82-7.75,75.82-17.3" />
+
+                                                <path className="cls-67" d="M823.95,659.98c4.29,4.45,8.79,8.68,13.5,12.69,28.64,24.36,45.89,59.4,47.08,96.83.12,3.82,1.21,7.59,3.47,10.67,1.12,1.55,2.53,2.95,4.14,3.72,12.27,5.78,38.24,9.76,68.26,9.76s56.1-4,68.35-9.8c2.45-1.16,4.36-4.11,5.64-6.7,1.23-2.49,1.81-5.23,1.89-8.02.94-36.98,17.13-72.22,45.43-96.17,4.84-4.09,9.46-8.43,13.86-12.98h-271.61Z" />
+
+                                                {libraryIcons.icon5 ? (
+                                                    <g transform={`translate(960, 735) scale(${iconScales.icon5 * 2.5}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(libraryIcons.icon5, iconStrokeWidths.icon5 || iconStrokeWidth) }} fill="none" stroke="white" style={{ color: 'white' }} />
+                                                ) : uploadedIcons.icon5 ? (
+                                                    <image href={uploadedIcons.icon5} x={960 - (90 * iconScales.icon5) / 2} y={735 - (90 * iconScales.icon5) / 2} width={90 * iconScales.icon5} height={90 * iconScales.icon5} style={{ filter: 'brightness(0) invert(1)' }} />
+                                                ) : (
+                                                    <path className="cls-7" d="M961.28,723.29h30.57c1.69,0,3.06-1.37,3.06-3.06v-27.51c0-1.69-1.37-3.06-3.06-3.06h-36.68c-1.69,0-3.06,1.37-3.06,3.06v24.45M973.51,723.29v9.17M982.69,732.46h-18.34M927.66,724.82h24.45s3.06,0,3.06,3.06v23.69s0,3.06-3.06,3.06h-24.45s-3.06,0-3.06-3.06v-23.69s0-3.06,3.06-3.06M929.18,754.62v5.35M950.58,754.62v5.35M924.6,738.57h30.57M932.62,745.45c.63,0,1.15.51,1.15,1.15M931.48,746.6c0-.63.51-1.15,1.15-1.15M932.62,747.74c-.63,0-1.15-.51-1.15-1.15M933.77,746.6c0,.63-.51,1.15-1.15,1.15M947.14,745.45c.63,0,1.15.51,1.15,1.15M946,746.6c0-.63.51-1.15,1.15-1.15M947.14,747.74c-.63,0-1.15-.51-1.15-1.15M948.29,746.6c0,.63-.51,1.15-1.15,1.15" />
+                                                )}
+                                            </g>
+                                            <text className="cls-56" x="430.95" y="833.89">{texts.label5}</text>
+                                            <g>
+                                                <polyline className="cls-11" points="619.22 820.64 801.65 820.64 828.14 787.77" />
+                                                <polygon className="cls-46" points="832.62 805.81 825.04 791.62 809.55 787.22 843.12 769.17 832.62 805.81" />
+                                            </g>
+                                        </g>
+
+                                        <g id="quad_4">
+                                            <path className="cls-52" d="M960.4,500.03l186.01-.02-.02.04M960.4,500.03l185.99.02M960.4,500.03l-.02,159.97,135.17-.02c32.82-33.96,53.02-80.17,53.02-131.13,0-9.8-.75-19.42-2.19-28.8" />
+                                            {libraryIcons.icon4 ? (
+                                                <g transform={`translate(1065, 575) scale(${iconScales.icon4 * 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(libraryIcons.icon4, iconStrokeWidths.icon4 || iconStrokeWidth) }} fill="none" stroke="white" style={{ color: 'white' }} />
+                                            ) : uploadedIcons.icon4 ? (
+                                                <image href={uploadedIcons.icon4} x={1065 - (100 * iconScales.icon4) / 2} y={575 - (100 * iconScales.icon4) / 2} width={100 * iconScales.icon4} height={100 * iconScales.icon4} style={{ filter: 'brightness(0) invert(1)' }} />
+                                            ) : (
+                                                <path className="cls-7" d="M1050.49,577.25c-1.94-1.8-4.95-1.8-6.89,0l-3.13,2.93c-4.7,4.39-11.4,5.92-17.54,4.01-6.73-2.1-11.31-8.32-11.31-15.37v-2.95c0-10.38,7.9-19.05,18.24-20.02l4.32-.4c8.55-.8,17.17-.8,25.72,0l4.31.4c10.34.97,18.25,9.64,18.25,20.03v2.98c0,3.59-1.19,6.97-3.26,9.7M1063.79,555.23l-5.28-.5c-7.62-.72-15.29-.72-22.91,0l-5.29.5M1077.06,596.3c0-7.43-6.03-13.46-13.46-13.46s-13.46,6.03-13.46,13.46,6.03,13.46,13.46,13.46,13.46-6.03,13.46-13.46M1063.61,615.15v-37.71M1044.75,596.3h37.71" />
+                                            )}
+                                            <text className="cls-56" x="1319.23" y="593.32">{texts.label4}</text>
+                                            <g>
+                                                <line className="cls-11" x1="1300.29" y1="581.52" x2="1181.93" y2="581.52" />
+                                                <polygon className="cls-46" points="1193.17 566.71 1186.87 581.52 1193.17 596.34 1158.05 581.52 1193.17 566.71" />
+                                            </g>
+                                        </g>
+
+                                        <g id="quad_3">
+                                            <path className="cls-55" d="M960.44,659.99l.02-159.97-187.29.02c-1.26,8.2-2.01,16.55-2.19,25.05-1.01,52.43,19.37,100.1,52.98,134.9h136.47Z" />
+                                            {libraryIcons.icon3 ? (
+                                                <g transform={`translate(875, 575) scale(${iconScales.icon3 * 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(libraryIcons.icon3, iconStrokeWidths.icon3 || iconStrokeWidth) }} fill="none" stroke="white" style={{ color: 'white' }} />
+                                            ) : uploadedIcons.icon3 ? (
+                                                <image href={uploadedIcons.icon3} x={875 - (100 * iconScales.icon3) / 2} y={575 - (100 * iconScales.icon3) / 2} width={100 * iconScales.icon3} height={100 * iconScales.icon3} style={{ filter: 'brightness(0) invert(1)' }} />
+                                            ) : (
+                                                <path className="cls-7" d="M839.11,557.08h61.13M847.51,550.2c-.42,0-.76.34-.76.76s.34.76.76.76.76-.34.76-.76-.34-.76-.76-.76h0M855.15,550.2c-.42,0-.76.34-.76.76s.34.76.76.76.76-.34.76-.76-.34-.76-.76-.76h0M862.79,550.2c-.42,0-.76.34-.76.76s.34.76.76.76.76-.34.76-.76-.34-.76-.76-.76h0M868.14,590.7h-22.92c-3.38,0-6.11-2.74-6.11-6.11v-33.62c0-3.38,2.74-6.11,6.11-6.11h48.91c3.38,0,6.11,2.74,6.11,6.11v24.45M891.07,570.83v6.11M894.12,573.89h-6.11M880.37,581.53v6.11M883.43,584.59h-6.11M887.13,604.46c2.41-4.58,5.47-9.17,5.47-9.17v-10.7c0-.84.68-1.53,1.53-1.53h4.58c.84,0,1.53.68,1.53,1.53v10.7c0,.28,8.77,15.28,8.77,15.28.54.94.55,2.1,0,3.05-.54.94-1.54,1.53-2.63,1.54h-19.16M887.13,604.46h18.31M874.26,611.33c0,2.11,1.71,3.82,3.82,3.82s3.82-1.71,3.82-3.82v-16.05h-7.64v16.05Z" />
+                                            )}
+                                            <text className="cls-56" x="405.99" y="593.32">{texts.label3}</text>
+                                            <g>
+                                                <line className="cls-11" x1="619.22" y1="581.47" x2="736.6" y2="581.47" />
+                                                <polygon className="cls-46" points="725.37 596.29 731.66 581.47 725.37 566.66 760.48 581.47 725.37 596.29" />
+                                            </g>
+                                        </g>
+
+                                        <g id="quad_2">
+                                            <path className="cls-55" d="M960.44,500.03l186.01-.02c-13.84-90.38-91.79-159.63-185.99-159.95l-.02,159.97Z" />
+                                            {libraryIcons.icon2 ? (
+                                                <g transform={`translate(1055, 425) scale(${iconScales.icon2 * 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(libraryIcons.icon2, iconStrokeWidths.icon2 || iconStrokeWidth) }} fill="none" stroke="white" style={{ color: 'white' }} />
+                                            ) : uploadedIcons.icon2 ? (
+                                                <image href={uploadedIcons.icon2} x={1055 - (100 * iconScales.icon2) / 2} y={425 - (100 * iconScales.icon2) / 2} width={100 * iconScales.icon2} height={100 * iconScales.icon2} style={{ filter: 'brightness(0) invert(1)' }} />
+                                            ) : (
+                                                <path className="cls-7" d="M999.42,410.69h48.91M1007.83,403.81c-.42,0-.76.34-.76.76s.34.76.76.76.76-.34.76-.76-.34-.76-.76-.76h0M1015.47,403.81c-.42,0-.76.34-.76.76s.34.76.76.76.76-.34.76-.76-.34-.76-.76-.76h0M1023.11,403.81c-.42,0-.76.34-.76.76s.34.76.76.76.76-.34.76-.76-.34-.76-.76-.76h0M1005.53,398.46h36.68s6.11,0,6.11,6.11v27.51s0,6.11-6.11,6.11h-36.68s-6.11,0-6.11-6.11v-27.51s0-6.11,6.11-6.11M1055.97,438.2h13.75M1055.97,425.97h7.64c3.38,0,6.11,2.74,6.11,6.11v30.57c0,3.38-2.74,6.11-6.11,6.11h-36.68c-3.38,0-6.11-2.74-6.11-6.11v-16.81M1040.69,462.65v-13.75c0-2.53,2.05-4.58,4.58-4.58s4.58,2.05,4.58,4.58v13.75M1040.69,455.01h9.17M1028.46,420.62c-.08,1.12-.61,2.17-1.48,2.89-.87.72-1.99,1.06-3.11.93h-4.58v-7.64h4.58c3.06,0,4.58,1.53,4.58,3.82ZM1028.46,428.27c-.08,1.12-.61,2.17-1.48,2.89-.87.72-1.99,1.06-3.11.93h-4.58v-7.64h4.58c1.12-.13,2.24.21,3.11.93s1.4,1.77,1.48,2.89Z" />
+                                            )}
+                                            <g>
+                                                <polyline className="cls-11" points="1300.29 332.81 1154.35 332.81 1127.87 365.68" />
+                                                <polygon className="cls-46" points="1123.38 347.64 1130.97 361.83 1146.45 366.22 1112.88 384.27 1123.38 347.64" />
+                                            </g>
+                                            <text className="cls-56" x="1319.23" y="344.62">{texts.label2}</text>
+                                        </g>
+
+                                        <g id="quad_1">
+                                            <path className="cls-1" d="M960.44,499.99h-187.29c13.84-89.43,91.14-158.63,183.92-159.93h3.34l.02,159.93Z" />
+                                            {libraryIcons.icon1 ? (
+                                                <g transform={`translate(880, 425) scale(${iconScales.icon1 * 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(libraryIcons.icon1, iconStrokeWidths.icon1 || iconStrokeWidth) }} fill="none" stroke="white" style={{ color: 'white' }} />
+                                            ) : uploadedIcons.icon1 ? (
+                                                <image href={uploadedIcons.icon1} x={880 - (100 * iconScales.icon1) / 2} y={425 - (100 * iconScales.icon1) / 2} width={100 * iconScales.icon1} height={100 * iconScales.icon1} style={{ filter: 'brightness(0) invert(1)' }} />
+                                            ) : (
+                                                <path className="cls-7" d="M848.12,438.64c-.46,0-.89.19-1.21.51-.32.33-.48.77-.46,1.23.72,16.65,11.46,28.39,28.44,28.39s36.82-14.24,36.82-31.8c2.21.94,4.72.94,6.93-.01,2.21-.95,3.94-2.76,4.79-5.01-.85-2.25-2.57-4.06-4.78-5-2.21-.95-4.71-.95-6.92-.02,1.67-8.37-8.37-11.72-8.37-11.72,0,0-5.02,8.37,0,15.06,0,0,1.67,8.37-5.02,8.37h-50.22ZM866.52,450.35c0,.92.75,1.67,1.67,1.67s1.67-.75,1.67-1.67-.75-1.67-1.67-1.67.75-1.67,1.67M853.13,425.25h13.39v13.39h-13.39v-13.39ZM866.52,425.25h13.39v13.39h-13.39v-13.39ZM879.91,425.25h13.39v13.39h-13.39v-13.39ZM866.52,411.85h13.39v13.39h-13.39v-13.39ZM866.52,398.46h13.39v13.39h-13.39v-13.39ZM879.91,411.85h13.39v13.39h-13.39v-13.39Z" />
+                                            )}
+                                            <text className="cls-56" x="233.09" y="344.62">{texts.label1}</text>
+                                            <g>
+                                                <polyline className="cls-11" points="619.22 332.81 765.17 332.81 791.65 365.68" />
+                                                <polygon className="cls-46" points="773.07 366.22 788.55 361.83 796.14 347.64 806.63 384.27 773.07 366.22" />
+                                            </g>
+                                        </g>
+
+                                        <g id="Header">
+                                            <text className="cls-4" x="960" y="207.2">{texts.title}</text>
+                                        </g>
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <IconModal
+                    isOpen={isModalOpen}
+                    onClose={() => setIsModalOpen(false)}
+                    onSelect={handleLibraryIconSelect}
+                />
+            </>);
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<DesignGenerator />);
+    </script>
+</body>
+
+</html>

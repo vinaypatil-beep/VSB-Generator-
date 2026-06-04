@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Flaky Test Causes - Exact Design Match</title>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        /* Smooth transitions */
+        path,
+        text,
+        tspan,
+        circle,
+        g {
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+
+<body class="h-screen overflow-hidden">
+
+    <div id="root" class="h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useRef } = React;
+
+        // --- CONSTANTS ---
+        const CENTER_X = 960;
+        const CENTER_Y = 608; // Matched from static code's central dot Y
+
+        // Extracted Colors from Static Code
+        const getBrandColors = (mode) => {
+            const theme = window.DESIGN_THEMES[mode];
+            if (mode === 'CSP') {
+                return [
+                    { face: "#003055", side: "#1A496D" },
+                    { face: "#4A6889", side: "#7A8FAA" },
+                    { face: "#e6b222", side: "#f7ce53" },
+                    { face: "#1A496D", side: "#4A6889" },
+                    { face: "#B3BDCE", side: "#f1f5f9" }
+                ];
+            }
+            if (mode === 'UMGC') {
+                return [
+                    { face: theme.colors.primary, side: "#004d4d" },
+                    { face: theme.colors.secondary, side: "#8b1121" },
+                    { face: theme.colors.accent, side: "#ca982d" },
+                    { face: theme.colors.primary, side: "#004d4d" },
+                    { face: theme.colors.secondary, side: "#8b1121" }
+                ];
+            }
+            if (mode === 'STEVENS') {
+                return [
+                    { face: '#A32638', side: '#7B1B29' },
+                    { face: '#7B1B29', side: '#5C1320' },
+                    { face: '#C94455', side: '#A32638' },
+                    { face: '#A32638', side: '#7B1B29' },
+                    { face: '#7B1B29', side: '#5C1320' }
+                ];
+            }
+            if (mode === 'COURSERA') {
+                return [
+                    { face: theme.colors.primary, side: theme.colors.secondary },
+                    { face: theme.colors.secondary, side: theme.colors.primary },
+                    { face: theme.colors.primary, side: theme.colors.secondary },
+                    { face: theme.colors.secondary, side: theme.colors.primary }
+                ];
+            }
+            return [
+                { face: theme.colors.primary, side: "#0045a8" },
+                { face: theme.colors.secondary, side: "#3271cc" },
+                { face: theme.colors.accent, side: "#6b92cc" },
+                { face: theme.colors.primary, side: "#0d255d" }
+            ];
+        };
+
+        // --- GEOMETRY HELPERS ---
+        const toRad = (deg) => (deg * Math.PI) / 180;
+
+        // Base Arrow Path (Normalized from "Arrow 1 / Top" in static code)
+        // Original Top Arrow Center Pivot is approx roughly (976, 608)
+        // We translate the paths to be relative to (0,0) for rotation.
+        // Pivot in static code: cx="976.44" cy="608.06"
+        const PIVOT_X = 976.44;
+        const PIVOT_Y = 608.06;
+
+        // We use a transform to shift the arrow to 0,0 so we can rotate it dynamically
+        // Then we shift it back to CENTER_X, CENTER_Y
+
+        // Exact Path Data from "Arrow 1" (Top)
+        const ARROW_TEMPLATE = {
+            face: "M1029.64,487.57l-12.38,3.55h-19.1v112.23c0,12.83-10.39,23.23-23.23,23.23h-.04c-3.57,2.25-7.8,3.55-12.33,3.55-6.41,0-12.22-2.6-16.42-6.8-4.21-4.2-6.8-10.01-6.8-16.42v-115.78h-31.48l54.71-77.63,12.38-3.55,54.71,77.63Z",
+            side: "M951.71,603.36v-115.79h-31.48l54.7-77.63,54.7,77.63h-31.48v115.79c0,12.83-10.4,23.23-23.23,23.23h0c-12.83,0-23.23-10.4-23.23-23.23Z"
+        };
+
+        const getTextPos = (angleDeg) => {
+            const angle = toRad(angleDeg - 90);
+            const radius = 320; // Adjusted from original 360 to match static look
+            const x = CENTER_X + Math.cos(angle) * radius;
+            const y = CENTER_Y + Math.sin(angle) * radius;
+
+            let anchor = "middle";
+            if (angleDeg > 15 && angleDeg < 165) anchor = "start";
+            if (angleDeg > 195 && angleDeg < 345) anchor = "end";
+
+            // Correction for top item vertical spacing
+            let dy = 0;
+            if (angleDeg < 10 || angleDeg > 350) dy = -20;
+
+            return { x, y: y + dy, anchor };
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+        const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [canvasConfig, setCanvasConfig] = useState({ width: 1920, height: 1080 });
+            const currentTheme = window.DESIGN_THEMES[styleMode] || window.DESIGN_THEMES['COURSERA'];
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+            setTitleColorOverride(null);
+                // The getBrandColors helper now uses this state
+            };
+
+            const [mainTitle, setMainTitle] = useState("Flaky test causes");
+
+            const [items, setItems] = useState([
+                { id: 1, title: "Timing issues", body: "Tests failing due to timing or racing." },
+                { id: 2, title: "Inconsistent environments", body: "Tests failing due to environment\ninconsistency." },
+                { id: 3, title: "UI elements not ready", body: "Tests failing because\nUI isn't ready." },
+                { id: 4, title: "Network latency", body: "Tests failing due to\nnetwork issues." },
+                { id: 5, title: "Platform-specific rendering", body: "Tests failing due to platform\nissues." }
+            ]);
+
+            const svgRef = useRef(null);
+
+            // --- Handlers ---
+            const addItem = () => {
+                if (items.length >= 8) return;
+                setItems([...items, { id: Date.now(), title: "New Cause", body: "Description here." }]);
+            };
+
+            const removeItem = () => {
+                if (items.length <= 3) return;
+                const newItems = [...items];
+                newItems.pop();
+                setItems(newItems);
+            };
+
+            const updateItem = (index, field, val) => {
+                const newItems = [...items];
+                newItems[index][field] = val;
+                setItems(newItems);
+            };
+
+
+            const handleExportPNG = () => {
+                const target = svgRef.current;
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'arrowstar.png';
+                    a.click();
+                });
+            };
+            const downloadSVG = () => {
+                window.downloadEmbeddedSVG(svgRef.current, 'arrowstar.svg', currentTheme.fontUrl);
+            };
+
+            const computedItems = items.map((item, i) => {
+                const step = 360 / items.length;
+                const angle = i * step;
+                const colors = getBrandColors(styleMode)[i % getBrandColors(styleMode).length];
+                return { ...item, angle, colors, textLayout: getTextPos(angle) };
+            });
+
+            return (
+                <div className="flex h-full font-sans text-slate-800">
+
+                    {/* Sidebar */}
+                    <div className="w-[350px] bg-white border-r border-slate-200 flex flex-col z-10 shadow-xl">
+                        <div className="p-6 border-b border-slate-100">
+                            <h1 className="text-xl font-bold text-slate-800 border-b pb-2 uppercase tracking-tighter">Diagram Builder</h1>
+                            {/* Style Palette Selection */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasConfig.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasConfig.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-2 mt-4">
+                                <button onClick={addItem} disabled={items.length >= 8} className="flex-1 bg-blue-600 text-white py-2 rounded text-sm font-bold hover:bg-blue-700 disabled:bg-gray-300 transition">+ Add Cause</button>
+                                <button onClick={removeItem} disabled={items.length <= 3} className="flex-1 bg-red-100 text-red-600 py-2 rounded text-sm font-bold hover:bg-red-200 disabled:bg-gray-100 disabled:text-gray-400 transition">- Remove</button>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">Main Title</label>
+                                <input value={mainTitle} onChange={(e) => setMainTitle(e.target.value)} className="w-full p-2 border rounded text-sm font-semibold outline-none focus:border-blue-500" />
+                <div style={{marginTop:'6px'}}>
+                  <label style={{fontSize:'10px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Title Color</label>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:'6px'}}>
+                    {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v,i,a)=>a.indexOf(v)===i).map(c=>(
+                      <button key={c} onClick={()=>setTitleColorOverride(c)} style={{width:20,height:20,borderRadius:'50%',background:c,border:titleColorOverride===c?'2px solid #334155':'2px solid transparent',cursor:'pointer',padding:0,boxShadow:'0 1px 3px rgba(0,0,0,.12)'}} title={c} />
+                    ))}
+                  </div>
+                </div>
+                            </div>
+                            <hr className="border-slate-100" />
+                            <div className="space-y-4">
+                                {items.map((item, i) => (
+                                    <div key={item.id} className="bg-slate-50 p-3 rounded border border-slate-200">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: getBrandColors(styleMode)[i % getBrandColors(styleMode).length].face }}></div>
+                                            <span className="text-xs font-bold text-slate-500 uppercase">Arrow {i + 1}</span>
+                                        </div>
+                                        <input
+                                            value={item.title}
+                                            onChange={(e) => updateItem(i, 'title', e.target.value)}
+                                            className="w-full p-2 border rounded text-sm font-semibold mb-2"
+                                            placeholder="Header"
+                                        />
+                                        <textarea
+                                            value={item.body}
+                                            onChange={(e) => updateItem(i, 'body', e.target.value)}
+                                            className="w-full p-2 border rounded text-sm"
+                                            rows="2"
+                                            placeholder="Description"
+                                        />
+                                <div style={{marginTop:'6px'}}>
+                                  <span style={{fontSize:'9px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Color</span>
+                                  <div style={{display:'flex',flexWrap:'wrap',gap:'4px'}}>
+                                    {(window.THEME_PALETTES[styleMode]||window.THEME_PALETTES.COURSERA).map(_c=>(
+                                      <button key={_c} onClick={()=>{updateItem(i,'color',_c)}} style={{width:18,height:18,borderRadius:'50%',background:_c,border:item.color===_c?'2px solid #1e293b':'2px solid transparent',cursor:'pointer',padding:0,flexShrink:0,boxShadow:'0 1px 3px rgba(0,0,0,.15)'}} title={_c} />
+                                    ))}
+                                  </div>
+                                </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="p-4 border-t bg-slate-50">
+                            <div className="grid grid-cols-2 gap-4 mt-8">
+                                <button onClick={downloadSVG} className=" py-3 bg-slate-900 text-white rounded-lg font-bold hover:bg-black transition shadow-lg text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className=" py-3 bg-slate-900 text-white rounded-lg font-bold hover:bg-black transition shadow-lg bg-slate-800 hover:bg-slate-900 text-[10px] uppercase tracking-widest text-white">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Canvas */}
+                    <div className="flex-1 bg-slate-200 flex items-center justify-center p-8 overflow-hidden relative">
+                        <div className="bg-white shadow-2xl rounded-sm w-full max-w-[1400px] flex items-center justify-center z-10 relative" style={{ aspectRatio: `${canvasConfig.width} / ${canvasConfig.height}` }}>
+                            <svg ref={svgRef} viewBox={`0 0 ${canvasConfig.width} ${canvasConfig.height}`} width={canvasConfig.width} height={canvasConfig.height} className="w-full h-full bg-white">
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .cls-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: ${currentTheme.titleAnchor}; text-transform: ${styleMode === 'UMGC' ? 'uppercase' : 'none'}; }
+                                        .cls-header { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.labelSize}; fill: ${currentTheme.colors.text}; }
+                                        .cls-body { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 34px; fill: #475569; }
+                                        .mix-mult { mix-blend-mode: multiply; }
+                                        .mix-screen { mix-blend-mode: screen; }
+                                    `}</style>
+
+                                    <linearGradient id="grad-white-grey" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stopColor="#fff" />
+                                        <stop offset="100%" stopColor="#e6e6e6" />
+                                    </linearGradient>
+                                    <linearGradient id="grad-black-white" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stopColor="#000" />
+                                        <stop offset="100%" stopColor="#fff" />
+                                    </linearGradient>
+
+                                    <filter id="shadow-dot" x="-50%" y="-50%" width="200%" height="200%">
+                                        <feOffset dx="3" dy="3" />
+                                        <feGaussianBlur stdDeviation="3" />
+                                        <feFlood floodColor="#000" floodOpacity=".45" />
+                                        <feComposite in2="SourceAlpha" operator="in" />
+                                        <feComposite in="SourceGraphic" />
+                                    </filter>
+
+                                    <clipPath id="bg-clip">
+                                        <rect width="1920" height="1080" />
+                                    </clipPath>
+                                </defs>
+                                <g transform={canvasConfig.width === 1024 ? "translate(0, 72) scale(0.533333333333)" : undefined}>
+
+                                {/* Background (Exact Copy) */}
+                                <g id="Background" clipPath="url(#bg-clip)">
+                                    <rect width="1920" height="1080" fill="#fff" />
+                                    <g opacity="0.1">
+                                        <circle cx="1068" cy="1120" r="485" fill="url(#grad-white-grey)" className="mix-mult" />
+                                        <circle cx="646" cy="84" r="485" fill="url(#grad-white-grey)" className="mix-mult" />
+                                        <circle cx="1508" cy="-174" r="485" fill="url(#grad-white-grey)" className="mix-mult" />
+                                        <circle cx="135" cy="1253" r="485" fill="url(#grad-white-grey)" className="mix-mult" />
+                                        <circle cx="-395" cy="426" r="485" fill="url(#grad-white-grey)" className="mix-mult" />
+                                        <circle cx="2298" cy="325" r="485" fill="url(#grad-black-white)" className="mix-screen" />
+                                        <circle cx="1914" cy="568" r="485" fill="url(#grad-black-white)" className="mix-screen" />
+                                        <circle cx="259" cy="635" r="485" fill="url(#grad-black-white)" className="mix-screen" />
+                                    </g>
+                                </g>
+
+                                <text x={currentTheme.titleX} y="207" className="cls-title">{mainTitle}</text>
+
+                                {/* --- DYNAMIC STAR STRUCTURE --- */}
+                                {/* Shift pivot to 0,0 for rotation, then move to center */}
+                                <g transform={`translate(${CENTER_X}, ${CENTER_Y})`}>
+
+                                    {computedItems.map((item) => (
+                                        <g key={item.id} transform={`rotate(${item.angle})`}>
+                                            {/* We translate the path back by the Pivot offset to rotate around the correct point */}
+                                            <g transform={`translate(-${PIVOT_X}, -${PIVOT_Y})`}>
+                                                <path d={ARROW_TEMPLATE.face} fill={item.colors.face} />
+                                                <path d={ARROW_TEMPLATE.side} fill={item.colors.side} />
+                                            </g>
+                                        </g>
+                                    ))}
+
+                                    {/* Central Pivot Dot (Relative to 0,0 now) */}
+                                    <circle cx="0" cy="0" r="15.53" fill="#fff" filter="url(#shadow-dot)" />
+                                </g>
+
+                                {/* --- DYNAMIC LABELS --- */}
+                                {computedItems.map((item) => (
+                                    <g key={`txt-${item.id}`}>
+                                        <text
+                                            x={item.textLayout.x}
+                                            y={item.textLayout.y}
+                                            textAnchor={item.textLayout.anchor}
+                                            className="cls-header"
+                                        >
+                                            {item.title}
+                                        </text>
+                                        <text
+                                            x={item.textLayout.x}
+                                            y={item.textLayout.y + 44}
+                                            textAnchor={item.textLayout.anchor}
+                                            className="cls-body"
+                                        >
+                                            {item.body.split('\n').map((line, i) => (
+                                                <tspan x={item.textLayout.x} dy={i === 0 ? 0 : 44} key={i}>{line}</tspan>
+                                            ))}
+                                        </text>
+                                    </g>
+                                ))}
+
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizational Structure Generator - CSP Branding</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Lato', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        .canvas-area {
+            background-color: #ffffff;
+            background-image: radial-gradient(#64748b 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        g,
+        path,
+        circle,
+        text {
+            transition: all 0.4s ease-in-out;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+    <script src="icons/manifest.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-slate-100 h-screen overflow-hidden">
+    <div id="root" class="h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const UploadIcon = () => (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+        );
+
+        const IconLayers = () => (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" />
+            </svg>
+        );
+
+        const processIconString = (raw) => raw
+            .replace(/<\?xml.*?\?>/gi, '')
+            .replace(/<!DOCTYPE[^>]*>/gi, '')
+            .replace(/fill="(?!none)[^"]*"/gi, 'fill="none"')
+            .replace(/stroke="[^"]*"/gi, 'stroke="currentColor"')
+            .replace(/stroke-width="[^"]*"/gi, '')
+            .replace(/width="[^"]*"/gi, '')
+            .replace(/height="[^"]*"/gi, '')
+            .replace(/<svg/, '<svg width="24" height="24"');
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('CSP');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const [texts, setTexts] = useState({
+                mainTitle: "Organizational Structure",
+                labelJob: "Job Title",
+                labelLoc: "Location",
+                labelSkill: "Skill Certification",
+                labelRole: "Dynamic Role Attributes"
+            });
+
+            const [stemIcon, setStemIcon] = useState(null);
+            const [libraryIcon, setLibraryIcon] = useState(null);
+            const [iconScale, setIconScale] = useState(3);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+            const [showIconModal, setShowIconModal] = useState(false);
+            const [iconSearch, setIconSearch] = useState('');
+
+            const [canvasScale, setCanvasScale] = useState({ s: 0.5, left: 0, top: 0 });
+
+            const svgRef = useRef(null);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const updateScale = () => {
+                    if (!containerRef.current) return;
+                    const cw = containerRef.current.offsetWidth;
+                    const ch = containerRef.current.offsetHeight;
+                    // Use canvasSize so preview rescales on toggle
+                    const s = Math.max(0.1, Math.min(cw / canvasSize.width, ch / canvasSize.height));
+                    const left = Math.max(0, (cw - canvasSize.width * s) / 2);
+                    const top = Math.max(0, (ch - canvasSize.height * s) / 2);
+                    setCanvasScale({ s, left, top });
+                };
+                setTimeout(updateScale, 100);
+                window.addEventListener('resize', updateScale);
+                return () => window.removeEventListener('resize', updateScale);
+            }, [canvasSize]);
+
+            const handleText = (e) => setTexts(prev => ({ ...prev, [e.target.name]: e.target.value }));
+
+            const handleIcon = (e) => {
+                const f = e.target.files[0];
+                if (!f) return;
+                if (f.type === 'image/svg+xml' || f.name.toLowerCase().endsWith('.svg')) {
+                    const r = new FileReader();
+                    r.onloadend = () => {
+                        const svg = processIconString(r.result);
+                        setStemIcon(svg);
+                        setLibraryIcon(null);
+                    };
+                    r.readAsText(f);
+                } else {
+                    const r = new FileReader();
+                    r.onloadend = () => { setStemIcon(r.result); setLibraryIcon(null); };
+                    r.readAsDataURL(f);
+                }
+            };
+
+            const handleLibraryIconSelect = (fn) => {
+                // Prefer reading from manifest (in-memory), fall back to fetch if needed
+                const manifest = window.ICON_MANIFEST;
+                if (manifest && typeof manifest === 'object' && !Array.isArray(manifest) && manifest[fn]) {
+                    const svg = processIconString(manifest[fn]);
+                    setLibraryIcon(svg);
+                    setStemIcon(null);
+                    setShowIconModal(false);
+                } else {
+                    fetch(`icons/${fn}`)
+                        .then(r => r.text())
+                        .then(raw => {
+                            const svg = processIconString(raw);
+                            setLibraryIcon(svg);
+                            setStemIcon(null);
+                            setShowIconModal(false);
+                        })
+                        .catch(err => {
+                            console.error('Failed to load icon:', err);
+                            setShowIconModal(false);
+                        });
+                }
+            };
+
+            const applyThemePalette = (mode) => { setStyleMode(mode); setTitleColorOverride(null); };
+
+            const handleExportPNG = () => {
+                html2canvas(svgRef.current, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(c => {
+                    const a = document.createElement('a');
+                    a.href = c.toDataURL('image/png');
+                    a.download = 'org_structure.png';
+                    a.click();
+                });
+            };
+
+            // Inline SVG export (window.downloadEmbeddedSVG was referenced but never defined)
+            const downloadSVG = () => {
+                if (!svgRef.current) return;
+                const svgEl = svgRef.current.cloneNode(true);
+                svgEl.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+                let defs = svgEl.querySelector('defs');
+                if (!defs) {
+                    defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+                    svgEl.insertBefore(defs, svgEl.firstChild);
+                }
+                const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+                style.textContent = `@import url('${currentTheme.fontUrl}');`;
+                defs.appendChild(style);
+
+                const svgData = new XMLSerializer().serializeToString(svgEl);
+                const blob = new Blob(['<?xml version="1.0" standalone="no"?>\n' + svgData], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'org_structure.svg';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            // Normalize icon manifest into an array of filenames regardless of whether
+            // window.ICON_MANIFEST is an Array (older shape) or an Object keyed by filename (newer shape).
+            const manifest = window.ICON_MANIFEST;
+            const manifestKeys = !manifest ? []
+                : Array.isArray(manifest) ? manifest
+                    : Object.keys(manifest);
+            const iconList = manifestKeys.filter(fn =>
+                !iconSearch || fn.toLowerCase().replace(/-/g, ' ').includes(iconSearch.toLowerCase())
+            );
+
+            const hasScalableIcon = libraryIcon || (stemIcon && stemIcon.startsWith('<'));
+
+            return (
+                <div className="flex h-full overflow-hidden" style={{ fontFamily: currentTheme.fontFamily }}>
+
+                    {showIconModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-70 z-50 flex items-center justify-center p-4" onClick={() => setShowIconModal(false)}>
+                            <div className="bg-[#1e1e2e] rounded-xl shadow-2xl w-[560px] max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+                                <div className="flex items-center justify-between p-4 border-b border-white/10">
+                                    <span className="text-white font-bold text-sm">Icon Library</span>
+                                    <button onClick={() => setShowIconModal(false)} className="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+                                </div>
+                                <div className="p-3 border-b border-white/10">
+                                    <input
+                                        type="text"
+                                        placeholder="Search icons..."
+                                        value={iconSearch}
+                                        onChange={e => setIconSearch(e.target.value)}
+                                        className="w-full bg-white/10 text-white placeholder-slate-400 rounded-lg px-3 py-2 text-sm outline-none focus:bg-white/20"
+                                        autoFocus
+                                    />
+                                </div>
+                                <div className="overflow-y-auto p-3 grid grid-cols-6 gap-2">
+                                    {iconList.map(fn => (
+                                        <button
+                                            key={fn}
+                                            onClick={() => handleLibraryIconSelect(fn)}
+                                            className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-white/10 transition-colors group"
+                                            title={fn.replace('.svg', '').replace(/-/g, ' ')}
+                                        >
+                                            <img src={`icons/${fn}`} alt={fn} className="w-8 h-8 invert opacity-70 group-hover:opacity-100" />
+                                            <span className="text-[8px] text-slate-400 group-hover:text-white text-center leading-tight truncate w-full">{fn.replace('.svg', '').replace(/-/g, ' ')}</span>
+                                        </button>
+                                    ))}
+                                    {iconList.length === 0 && <p className="col-span-6 text-slate-400 text-sm text-center py-8">No icons found</p>}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="w-[350px] bg-white border-r border-slate-200 flex flex-col z-10 shadow-xl overflow-y-auto">
+                        <div className="p-6 border-b bg-slate-50">
+                            <h1 className="text-xl font-bold mb-3" style={{ color: currentTheme.colors.primary }}>Structure Generator</h1>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mb-3">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette */}
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(m => (
+                                        <button key={m} onClick={() => applyThemePalette(m)} className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === m ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}>{window.DESIGN_THEMES[m].name.split(' ')[0]}</button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="p-6 space-y-6 flex-1">
+                            <div>
+                                <label className="block text-xs font-bold text-blue-600 uppercase mb-2">Main Title</label>
+                                <textarea name="mainTitle" value={texts.mainTitle} onChange={handleText} className="w-full p-2 border rounded text-sm font-semibold outline-none" rows="2" />
+
+                                {/* Title Color picker — single source of truth, no longer duplicated per label */}
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4">
+                                {[['Location', 'labelLoc'], ['Job Title', 'labelJob'], ['Skills', 'labelSkill'], ['Role Attributes', 'labelRole']].map(([l, k]) => (
+                                    <div key={k} className="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{l}</label>
+                                        <input name={k} value={texts[k]} onChange={handleText} className="w-full p-1.5 border rounded text-xs" />
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                                <label className="block text-xs font-bold text-slate-700 mb-2 uppercase">Stem Icon</label>
+                                <div className="flex gap-2 mb-2">
+                                    <button
+                                        onClick={() => setShowIconModal(true)}
+                                        className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-slate-800 text-white rounded text-[10px] font-bold uppercase hover:bg-slate-700 transition-colors"
+                                    >
+                                        <IconLayers /> Library
+                                    </button>
+                                    <label className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-slate-200 text-slate-700 rounded text-[10px] font-bold uppercase hover:bg-slate-300 transition-colors cursor-pointer">
+                                        <UploadIcon /> Upload
+                                        <input type="file" accept="image/*,.svg" onChange={handleIcon} className="hidden" />
+                                    </label>
+                                </div>
+                                {(libraryIcon || stemIcon) && (
+                                    <div className="mt-2 space-y-2">
+                                        {hasScalableIcon && (
+                                            <>
+                                                <div className="flex items-center gap-2">
+                                                    <label className="text-[10px] font-bold text-slate-500 uppercase" style={{ minWidth: '38px' }}>Scale</label>
+                                                    <input type="range" min="0.5" max="8" step="0.1" value={iconScale}
+                                                        onChange={e => setIconScale(parseFloat(e.target.value))}
+                                                        className="flex-1 accent-slate-700" />
+                                                    <span className="text-[10px] text-slate-600 font-mono" style={{ minWidth: '24px' }}>{iconScale.toFixed(1)}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <label className="text-[10px] font-bold text-slate-500 uppercase" style={{ minWidth: '38px' }}>Stroke</label>
+                                                    <input type="range" min="0.5" max="6" step="0.5" value={iconStrokeWidth}
+                                                        onChange={e => setIconStrokeWidth(parseFloat(e.target.value))}
+                                                        className="flex-1 accent-slate-700" />
+                                                    <span className="text-[10px] text-slate-600 font-mono" style={{ minWidth: '24px' }}>{iconStrokeWidth.toFixed(1)}</span>
+                                                </div>
+                                            </>
+                                        )}
+                                        <button
+                                            onClick={() => { setLibraryIcon(null); setStemIcon(null); }}
+                                            className="text-[9px] text-red-400 hover:text-red-600 uppercase font-bold mt-1"
+                                        >&times; Remove Icon</button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="p-4 border-t bg-slate-50 mt-auto grid grid-cols-2 gap-4">
+                            <button onClick={downloadSVG} className="py-3 bg-slate-800 hover:bg-slate-900 text-white rounded font-bold text-[10px] uppercase transition">SVG</button>
+                            <button onClick={handleExportPNG} className="py-3 bg-slate-800 hover:bg-slate-900 text-white rounded font-bold text-[10px] uppercase transition">PNG</button>
+                        </div>
+                    </div>
+
+                    <div ref={containerRef} className="flex-1 canvas-area overflow-hidden relative">
+                        <div style={{
+                            transformOrigin: 'top left',
+                            width: `${canvasSize.width}px`,
+                            height: `${canvasSize.height}px`,
+                            position: 'absolute',
+                            top: `${canvasScale.top}px`,
+                            left: `${canvasScale.left}px`,
+                            transform: `scale(${canvasScale.s})`
+                        }}>
+                            <svg
+                                ref={svgRef}
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                width={canvasSize.width}
+                                height={canvasSize.height}
+                                style={{ display: 'block' }}
+                            >
+                                <defs>
+                                    <style>{`
+                                        .title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                                        .label { font-family: ${currentTheme.fontFamily}; font-size: 40px; font-weight: 600; fill: #000; }
+                                        .c-9, .c-11, .c-5, .c-26 { fill: ${currentTheme.colors.primary}; }
+                                        .c-10, .c-6 { fill: ${currentTheme.colors.secondary}; }
+                                        .c-53 { fill: ${currentTheme.colors.accent || currentTheme.colors.primary}; }
+                                        .p-s { stroke: #fff; stroke-miterlimit: 10; stroke-width: 2px; }
+                                        .i-w { fill: none; stroke: #fff; stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; }
+                                        .i-b { fill: none; stroke: ${currentTheme.colors.primary}; stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; }
+                                    `}</style>
+                                    <clipPath id="clSt"><rect width="80" height="80" /></clipPath>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="#fff" />
+
+                                {/* All design content lives at original 1920x1080 coords, scaled to fit canvas */}
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    <text className="title" x="960" y="140" textAnchor="middle">
+                                        {texts.mainTitle.split('\n').map((l, i) => <tspan key={i} x="960" dy={i === 0 ? 0 : (styleMode === 'CSP' ? 48 : 105)}>{l}</tspan>)}
+                                    </text>
+                                    <text className="label" x="580" y="520" textAnchor="middle">{texts.labelJob}</text>
+                                    <text className="label" x="960" y="262" textAnchor="middle">{texts.labelLoc}</text>
+                                    <text className="label" x="1410" y="520" textAnchor="middle">{texts.labelSkill}</text>
+                                    <text className="label" x="960" y="815" textAnchor="middle">{texts.labelRole}</text>
+
+                                    <g id="Bulb">
+                                        <path className="c-11 p-s" d="M1129.66,561.01c-2.49-3.42-7.28-4.17-10.7-1.69l-119.74,87.15,27.8,4.38c1.39.22,2.7-.73,2.92-2.13l2.13-13.53,8.18,1.29c1.39.22,2.7-.73,2.92-2.13l1.29-8.18,6.19-4.51,13.22,2.08c.67.11,1.35-.06,1.9-.46l6.55-4.77c.55-.4.91-1,1.02-1.67l2.08-13.22,9.66,1.52c.67.11,1.35-.06,1.9-.46l4.48-3.26c.55-.4.91-1,1.02-1.67l.68-4.31,4.31.68c.67.11,1.35-.06,1.9-.46l4.48-3.26c.55-.4.91-1,1.02-1.67l1.52-9.66,8.18,1.29c1.39.22,2.7-.73,2.92-2.13l1.29-8.18,9.66,1.52c.67.11,1.35-.06,1.9-.46l5.34-3.89-6.01-8.26Z" />
+                                        <path className="c-11 p-s" d="M1111.54,542.62c-2.49-3.42-7.28-4.17-10.7-1.69l-104.25,75.88-3.37,21.4,116.64-84.9c3.42-2.49,4.18-7.28,1.69-10.7Z" />
+                                        <path className="c-11 p-s" d="M1151.7,565.27l-35.23-48.41c-2.54-3.37-7.29-4.11-10.67-1.65-3.4,2.47-4.14,7.25-1.68,10.7l-102.72,74.77c-1.64,1.2-2.74,2.99-3.06,5l-5.45,34.63c-.44,2.79,1.46,5.4,4.25,5.84l2.09.33,119.74-87.15c3.42-2.49,8.21-1.74,10.7,1.69l6.01,8.26,5.2,7.15c2.52,3.46,7.33,4.25,10.75,1.76,4.81-3.5,2.95-8.96.08-12.91Z" />
+                                        <path className="c-11 p-s" d="M1109.85,553.32l-116.64,84.9,3.37-21.4,104.25-75.88c3.42-2.49,8.21-1.74,10.7,1.69,2.49,3.42,1.74,8.21-1.69,10.7Z" />
+                                        <path className="c-11 p-s" d="M1170.85,450.5c2.22-1.62,5.13-1.92,7.64-.8l47,21.05c2.48,1.11,4.19,3.46,4.48,6.16l5.59,51.2c.3,2.73-.89,5.41-3.11,7.02l-41.34,30.09c-2.22,1.62-5.13,1.92-7.64.8l-18.5-8.29c-.13-.06-.14-.23-.03-.31,3.42-2.49,4.17-7.28,1.69-10.7l-27.05-37.16c-2.49-3.42-7.28-4.17-10.7-1.69-.11.08-.27.01-.28-.13l-2.2-20.15c-.3-2.73.89-5.41,3.11-7.02l41.34-30.09Z" />
+                                        <path className="c-11 p-s" d="M1241.94,472.13c-.59-5.41-4-10.1-8.97-12.32l-52.39-23.45c-5.01-2.24-10.84-1.63-15.28,1.6l-46.03,33.51c-4.44,3.23-6.81,8.59-6.21,14.04l3.41,31.36,35.37,48.59,28.79,12.89c5.01,2.24,10.84,1.63,15.28-1.6l46.03-33.51c4.44-3.23,6.81-8.59,6.21-14.05l-6.21-57.06ZM1178.48,449.7l47,21.05c2.48,1.11,4.19,3.46,4.48,6.16l5.59,51.2c.3,2.73-.89,5.41-3.11,7.02l-41.34,30.09c-2.22,1.62-5.13,1.92-7.64.8l-18.5-8.29c-.13-.06-.14-.23-.03-.31,3.42-2.49,4.17-7.28,1.69-10.7l-27.05-37.16c-2.49-3.42-7.28-4.17-10.7-1.69-.11.08-.27.01-.28-.13l-2.2-20.15c-.3-2.73.89-5.41,3.11-7.02l41.34-30.09c2.22-1.62,5.13-1.92,7.64-.8Z" />
+                                        <path className="c-10 p-s" d="M806.04,531.07c-2.47,3.43-1.7,8.22,1.74,10.69l120.14,86.59-4.46-27.47c-.11-.67-.48-1.27-1.03-1.66l-6.57-4.74c-.55-.4-1.23-.56-1.9-.45l-13.21,2.14-1.57-9.65c-.11-.67-.48-1.27-1.03-1.66l-4.5-3.24c-.55-.4-1.23-.56-1.9-.45l-9.65,1.57-1.33-8.17c-.23-1.39-1.54-2.34-2.93-2.11l-8.17,1.33-2.19-13.52c-.23-1.39-1.54-2.34-2.93-2.11l-13.52,2.19-1.33-8.17c-.23-1.39-1.54-2.34-2.93-2.11l-8.17,1.33-1.57-9.65c-.11-.67-.48-1.27-1.03-1.66l-4.5-3.24c-.55-.4-1.23-.56-1.9-.45l-9.65,1.57-1.57-9.65c-.11-.67-.48-1.27-1.03-1.66l-5.36-3.86-5.97,8.29Z" />
+                                        <path className="c-10 p-s" d="M794.22,554.03c-2.47,3.43-1.7,8.22,1.74,10.69l104.61,75.39h0s21.39-3.47,21.39-3.47h0s-117.04-84.35-117.04-84.35c-3.43-2.47-8.22-1.7-10.69,1.74ZM804.75,506.65l-36.53,50.68c-2.44,3.47-1.67,8.23,1.74,10.69,3.41,2.46,8.18,1.67,10.69-1.74l103.07,74.29c1.65,1.19,3.7,1.67,5.71,1.35l11.12-1.81-104.61-75.39c-3.43-2.47-4.21-7.26-1.74-10.69,2.47-3.43,7.26-4.21,10.69-1.74l117.04,84.35,2.09-.34c2.78-.45,4.67-3.08,4.22-5.86l-.34-2.09-120.14-86.59c-3.43-2.47-4.21-7.26-1.74-10.69l1.49-2.07h0s9.65-13.39,9.65-13.39c2.5-3.47,1.75-8.29-1.68-10.77-3.43-2.47-8.24-1.66-10.75,1.81ZM714.77,553c-5.57.9-10.81-2.88-11.72-8.45l-11.6-71.45c-.9-5.57,2.88-10.81,8.45-11.72l71.45-11.6c5.57-.9,10.81,2.88,11.72,8.45l6.28,38.67c.65,4.01-.31,8.11-2.69,11.41-6.83,9.48-16.09,22.33-23.24,32.25-2.38,3.3-5.96,5.51-9.97,6.16l-38.67,6.28ZM734.91,480.41c5.72,4.12,7.02,12.1,2.89,17.82-4.12,5.72-12.1,7.02-17.82,2.89-5.72-4.12-7.02-12.1-2.89-17.82,4.12-5.72,12.1-7.02,17.82-2.89Z" />
+                                        <path className="c-9 p-s" d="M991.35,426.41c22.22-11.37,37.47-34.44,37.59-61.12.16-38.07-30.57-69.07-68.65-69.24-38.07-.16-69.07,30.57-69.24,68.65-.11,26.72,14.99,49.96,37.18,61.5l63.12.21ZM929.2,403.16c.02-4.23,3.46-7.65,7.69-7.63l45.96.2c4.23.02,7.65,3.46,7.63,7.69-.02,3.69,4.03,5.85,6.79,3.39,11.44-10.2,18.68-25.04,18.75-41.58.13-30.94-24.84-56.12-55.77-56.25-30.94-.13-56.12,24.84-56.25,55.77-.07,16.54,7.03,31.44,18.39,41.74,2.74,2.48,6.81.37,6.82-3.33Z" />
+                                        <path className="c-9 p-s" d="M972.44,441.65c-4.23-.02-7.67,3.4-7.69,7.63l-.63,148.09h0s19.98-19.81,19.98-19.81c1-.99,1.01-2.61.02-3.61l-9.64-9.73,6.94-6.88c.48-.48.75-1.13.76-1.8l.02-5.54c0-.68-.26-1.33-.74-1.81l-6.88-6.94,9.51-9.43c.48-.48.75-1.13.76-1.8l.03-8.1c0-.68-.26-1.33-.74-1.81l-9.43-9.51,5.88-5.83c1-.99,1.01-2.61.02-3.61l-5.83-5.88,6.94-6.88c.48-.48.75-1.12.76-1.8l.02-5.54c0-.68-.26-1.33-.74-1.81l-6.88-6.94,5.88-5.83c1-.99,1.01-2.61.02-3.61l-5.83-5.88,6.94-6.88c.48-.48.75-1.13.76-1.8l.03-6.6-10.21-.04ZM946.89,445.37c-4.23-.02-7.67,3.4-7.69,7.63l-.55,128.94h0s15.25,15.39,15.25,15.39l.62-144.26c.02-4.23-3.4-7.67-7.63-7.69ZM964.75,449.28c.02-4.23,3.46-7.65,7.69-7.63l10.21.04,8.85.04c4.28.02,7.77-3.4,7.78-7.63.02-4.23-3.44-7.67-7.72-7.69l-63.33-.21c-3.83.45-6.81,3.66-6.83,7.57-.02,4.2,3.39,7.63,7.63,7.69l-.54,127.05c0,2.03.79,3.98,2.22,5.43l7.94,8,.55-128.94c.02-4.23,3.46-7.65,7.69-7.63,4.23.02,7.65,3.46,7.63,7.69l-.62,144.26,1.49,1.5c1.99,2,5.22,2.02,7.22.03l1.5-1.49.63-148.09ZM929.2,403.16c-.02,3.69-4.08,5.81-6.82,3.33-11.36-10.3-18.46-25.2-18.39-41.74.13-30.94,25.32-55.91,56.25-55.77,30.94.13,55.91,25.32,55.77,56.25-.07,16.54-7.3,31.37-18.75,41.58-2.76,2.46-6.81.31-6.79-3.39.02-4.23-3.4-7.67-7.63-7.69l-45.96-.2c-4.23-.02-7.67,3.4-7.69,7.63ZM960.08,347.12c7.05.03,12.79-5.66,12.82-12.71.03-7.05-5.66-12.79-12.71-12.82-7.05-.03-12.79,5.66-12.82,12.71-.03,7.05,5.66,12.79,12.71,12.82Z" />
+                                    </g>
+                                    <g id="Stem_and_Icons">
+                                        <g id="St">
+                                            {libraryIcon ? (
+                                                <g
+                                                    transform={`translate(960, 720) scale(${iconScale}) translate(-12, -12)`}
+                                                    fill="none"
+                                                    stroke={currentTheme.colors.primary}
+                                                    strokeWidth={iconStrokeWidth}
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    dangerouslySetInnerHTML={{ __html: window.processIconSVG ? window.processIconSVG(libraryIcon, iconStrokeWidth) : libraryIcon }}
+                                                />
+                                            ) : stemIcon && stemIcon.startsWith('<') ? (
+                                                <g
+                                                    transform={`translate(960, 720) scale(${iconScale}) translate(-12, -12)`}
+                                                    fill="currentColor"
+                                                    stroke={currentTheme.colors.primary}
+                                                    strokeWidth={iconStrokeWidth}
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    dangerouslySetInnerHTML={{ __html: window.processIconSVG ? window.processIconSVG(stemIcon, iconStrokeWidth) : stemIcon }}
+                                                />
+                                            ) : stemIcon ? (
+                                                <image href={stemIcon} x="920" y="680" width="80" height="80" clipPath="url(#clSt)" preserveAspectRatio="xMidYMid slice" />
+                                            ) : (
+                                                <path className="i-b" d="M958.08,663.5c2.12,0,3.83,1.71,3.83,3.83v22.98c0,2.12-1.71,3.83-3.83,3.83h-7.66v9.58l-9.58-9.58h-21.07c-2.12,0-3.83-1.71-3.83-3.83v-22.98c0-2.12,1.71-3.83,3.83-3.83h38.3ZM1003.39,701.8c-3.42-5.92-9.74-9.57-16.58-9.57s-13.16,3.65-16.58,9.57M976.89,669.25c3.62,3.69,8.58,5.77,13.75,5.75,2.63,0,5.24-.53,7.66-1.57M975.32,674.99c0,6.35,5.14,11.49,11.49,11.49s11.49-5.14,11.49-11.49-5.14-11.49-11.49-11.49-11.49,5.14-11.49,11.49M949.77,751.59c-3.42-5.92-9.74-9.57-16.58-9.57s-13.16,3.65-16.58,9.57M923.27,719.04c5.57,5.72,14.1,7.38,21.41,4.17M921.7,724.78c0,6.35,5.14,11.49,11.49,11.49s11.49-5.14,11.49-11.49-5.14-11.49-11.49-11.49-11.49,5.14-11.49,11.49M952.34,678.82h-24.9M935.1,673.08l-7.66,5.75,7.66,5.75M961.92,709.46c-2.12,0-3.83,1.71-3.83,3.83v22.98c0,2.12-1.71,3.83-3.83,3.83h7.66v9.58l9.58-9.58h21.07c2.12,0,3.83-1.71,3.83-3.83v-22.98c0-2.12-1.71-3.83-3.83-3.83h-38.3ZM967.66,724.78h24.9M984.9,719.04l7.66,5.75-7.66,5.75" />
+                                            )}
+                                        </g>
+                                        <path className="i-w" d="M689.41,449.4c-8.35,1.36-14.02,9.23-12.67,17.58l14.18,87.38c1.36,8.35,9.23,14.02,17.58,12.67l59.73-9.69,35.83-49.72-9.69-59.73c-1.36-8.35-9.22-14.02-17.58-12.67l-87.38,14.18ZM703.05,544.56l-11.6-71.45c-.9-5.57,2.88-10.81,8.45-11.72l71.45-11.6c5.57-.9,10.81,2.88,11.72,8.45l6.28,38.67c.65,4.01-.31,8.11-2.69,11.41-6.58,9.13-16.68,23.15-23.24,32.25-2.38,3.3-5.96,5.51-9.97,6.16l-38.67,6.28c-5.57.9-10.81-2.88-11.72-8.45Z" />
+                                        <path className="i-w" d="M797.24,870.47h-14.81v36.35h14.81v-36.35ZM782.43,882.59h14.81M820.13,870.47h-14.81v36.35h14.81v-36.35ZM805.32,882.59h14.81M843.02,870.47h-14.81v36.35h14.81v-36.35ZM828.21,882.59h14.81M782.43,894.7h14.81M805.32,894.7h14.81M828.21,894.7h14.81M789.97,864.01v-7c0-5.92,4.85-10.77,10.77-10.77h24.23c5.92,0,10.77,4.85,10.77,10.77v7M795.9,857.81l-5.92,6.19-6.19-6.19M841.67,857.81l-5.92,6.19-6.19-6.19" />
+                                        <path className="i-w" d="M960.08,347.12c7.05.03,12.79-5.66,12.82-12.71.03-7.05-5.66-12.79-12.71-12.82-7.05-.03-12.79,5.66-12.82,12.71-.03,7.05,5.66,12.79,12.71,12.82Z" />
+                                        {/* Browser Icon Overlaying Top Right */}
+                                        <g transform="translate(0, 0)">
+                                            <path className="i-w" d="M1129.66,561.01c-2.49-3.42-7.28-4.17-10.7-1.69l-119.74,87.15,27.8,4.38c1.39.22,2.7-.73,2.92-2.13l2.13-13.53,8.18,1.29c1.39.22,2.7-.73,2.92-2.13l1.29-8.18,6.19-4.51,13.22,2.08c.67.11,1.35-.06,1.9-.46l6.55-4.77c.55-.4.91-1,1.02-1.67l2.08-13.22,9.66,1.52c.67.11,1.35-.06,1.9-.46l4.48-3.26c.55-.4.91-1,1.02-1.67l.68-4.31,4.31.68c.67.11,1.35-.06,1.9-.46l4.48-3.26c.55-.4.91-1,1.02-1.67l1.52-9.66,8.18,1.29c1.39.22,2.7-.73,2.92-2.13l1.29-8.18,9.66,1.52c.67.11,1.35-.06,1.9-.46l5.34-3.89-6.01-8.26ZM1111.54,542.62c-2.49-3.42-7.28-4.17-10.7-1.69l-104.25,75.88-3.37,21.4,116.64-84.9c3.42-2.49,4.18-7.28,1.69-10.7ZM1151.7,565.27l-35.23-48.41c-2.54-3.37-7.29-4.11-10.67-1.65-3.4,2.47-4.14,7.25-1.68,10.7l-102.72,74.77c-1.64,1.2-2.74,2.99-3.06,5l-5.45,34.63c-.44,2.79,1.46,5.4,4.25,5.84l2.09.33,119.74-87.15c3.42-2.49,8.21-1.74,10.7,1.69l6.01,8.26,5.2,7.15c2.52,3.46,7.33,4.25,10.75,1.76,4.81-3.5,2.95-8.96.08-12.91ZM1109.85,553.32l-116.64,84.9,3.37-21.4,104.25-75.88c3.42-2.49,8.21-1.74,10.7,1.69,2.49,3.42,1.74,8.21-1.69,10.7ZM1170.85,450.5c2.22-1.62,5.13-1.92,7.64-.8l47,21.05c2.48,1.11,4.19,3.46,4.48,6.16l5.59,51.2c.3,2.73-.89,5.41-3.11,7.02l-41.34,30.09c-2.22,1.62-5.13,1.92-7.64.8l-18.5-8.29c-.13-.06-.14-.23-.03-.31,3.42-2.49,4.17-7.28,1.69-10.7l-27.05-37.16c-2.49-3.42-7.28-4.17-10.7-1.69-.11.08-.27.01-.28-.13l-2.2-20.15c-.3-2.73.89-5.41,3.11-7.02l41.34-30.09ZM1216.57,486.63l1.44,12.65c.35,3.03-.96,6.01-3.43,7.81-3.78,2.75-9.08,1.92-11.83-1.86l-12.57-17.27c-2.75-3.78-1.92-9.08,1.86-11.83,2.47-1.8,5.71-2.13,8.48-.86l11.6,5.26c2.45,1.11,4.14,3.43,4.44,6.11Z" />
+                                            <path className="i-w" d="M1241.94,472.13c-.59-5.41-4-10.1-8.97-12.32l-52.39-23.45c-5.01-2.24-10.84-1.63-15.28,1.6l-46.03,33.51c-4.44,3.23-6.81,8.59-6.21,14.04l3.41,31.36,35.37,48.59,28.79,12.89c5.01,2.24,10.84,1.63,15.28-1.6l46.03-33.51c4.44-3.23,6.81-8.59,6.21-14.05l-6.21-57.06ZM1178.48,449.7l47,21.05c2.48,1.11,4.19,3.46,4.48,6.16l5.59,51.2c.3,2.73-.89,5.41-3.11,7.02l-41.34,30.09c-2.22,1.62-5.13,1.92-7.64.8l-18.5-8.29c-.13-.06-.14-.23-.03-.31,3.42-2.49,4.17-7.28,1.69-10.7l-27.05-37.16c-2.49-3.42-7.28-4.17-10.7-1.69-.11.08-.27.01-.28-.13l-2.2-20.15c-.3-2.73.89-5.41,3.11-7.02l41.34-30.09c2.22-1.62,5.13-1.92,7.64-.8Z" />
+                                        </g>
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+
+</html>

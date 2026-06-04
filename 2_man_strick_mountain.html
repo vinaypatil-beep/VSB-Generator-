@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mountain Gap Generator</title>
+
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+    <script crossorigin
+        src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .canvas-area {
+            background-color: #ffffff;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef } = React;
+
+        // --- SVG PATHS ---
+        const PATHS = {
+            // Left Mountain
+            mountainLeftFill: "M170.41,818.33h458.47l-42.45-28.65,14.86-87.02-18.04-13.8-12.74-81.72-18.04-11.67.72-108.25h-50.46l-53.19,19.87-12.4,8.74-36.44,3.04-75.29,70.72v14.24l-76.91,41.64-30.19,122.75-42.66,30.48-5.24,19.63Z",
+            mountainLeftStroke: "M170.41,818.33h-76.41M170.41,818.33h458.47l-151.38-101.88-35.95,6.86-53.74-63.19,28.19-22.77-15.31-23.56,61.39-80.27,34.04-8.94,57.06-37.36h-50.46l-53.19,19.87-12.4,8.74-36.44,3.04-75.29,70.72v14.24l-76.91,41.64-30.19,122.75-42.66,30.48-5.24,19.63ZM225.6,741.92h16.07l70.32,75.97M494.86,524.57l16.11,46.74,60,35.36,13.56,83.46,16.39,11.91-14.11,88.26M505.2,625.67l19.53,10.36,46.25-29.35M212.86,790.38l5.5-22.16M240.46,741.92l-3.57,51.03M413.95,637.35v41.39M460.5,533.51l-9,151.74M453.33,654.48l53.85,62.47M584.54,690.13l-28.7-20.86M552.47,487.22v108.55M524.73,636.03l7.11,78.34",
+
+            // Right Mountain
+            mountainRightFill: "M1749.59,818.33h-458.47l42.45-28.65-14.86-87.02,18.04-13.8,12.74-81.72,18.04-11.67-.72-108.25h50.46l53.19,19.87,12.4,8.74,36.44,3.04,75.29,70.72v14.24l76.91,41.64,30.19,122.75,42.66,30.48,5.24,19.63Z",
+            mountainRightStroke: "M1749.59,818.33h76.41M1749.59,818.33h-458.47l151.38-101.88,35.95,6.86,53.74-63.19-28.19-22.77,15.31-23.56-61.39-80.27-34.04-8.94-57.06-37.36h50.46l53.19,19.87,12.4,8.74,36.44,3.04,75.29,70.72v14.24l76.91,41.64,30.19,122.75,42.66,30.48,5.24,19.63ZM1694.4,741.92h-16.07l-70.32,75.97M1425.14,524.57l-16.11,46.74-60,35.36-13.56,83.46-16.39,11.91,14.11,88.26M1414.8,625.67l-19.53,10.36-46.25-29.35M1707.14,790.38l-5.5-22.16M1679.54,741.92l3.57,51.03M1506.05,637.35v41.39M1459.5,533.51l9,151.74M1466.67,654.48l-53.85,62.47M1335.46,690.13l28.7-20.86M1367.53,487.22v108.55M1395.27,636.03l-7.11,78.34",
+
+            // Water (Base segment) - This path is approx 220px wide
+            water: "M628.88,818.34c3.91,0,7.76-.91,11.26-2.65,3.5-1.74,6.55-4.27,8.9-7.39.61-.83,1.41-1.51,2.33-1.98.92-.47,1.94-.71,2.97-.71s2.05.24,2.97.71c.92.47,1.72,1.15,2.33,1.98,2.36,3.12,5.4,5.65,8.9,7.39,3.5,1.74,7.35,2.65,11.26,2.65s7.76-.91,11.26-2.65c3.5-1.74,6.55-4.27,8.9-7.39.61-.83,1.41-1.51,2.33-1.98.92-.47,1.94-.71,2.97-.71s2.05.24,2.97.71c.92.47,1.72,1.15,2.33,1.98,2.36,3.12,5.4,5.65,8.9,7.39,3.5,1.74,7.35,2.65,11.26,2.65s7.76-.91,11.26-2.65c3.5-1.74,6.55-4.27,8.9-7.39.61-.83,1.41-1.51,2.33-1.98.92-.47,1.94-.71,2.97-.71s2.05.24,2.97.71c.92.47,1.72,1.15,2.33,1.98,2.36,3.12,5.4,5.65,8.9,7.39,3.5,1.74,7.35,2.65,11.26,2.65s7.76-.91,11.26-2.65c3.5-1.74,6.55-4.27,8.9-7.39.61-.83,1.41-1.51,2.33-1.98.92-.47,1.94-.71,2.97-.71s2.05.24,2.97.71c.92.47,1.72,1.15,2.33,1.98,2.36,3.12,5.4,5.65,8.9,7.39,3.5,1.74,7.35,2.65,11.26,2.65",
+
+            // Stick Figures (Default)
+            leftStickFigure: (
+                <g>
+                    <circle cx="502.38" cy="433.45" r="7.79" fill="none" stroke="#2257ca" strokeWidth="3" />
+                    <path d="M503.5,441.24s10.32,17.3,0,44.81h9.59" fill="none" stroke="#2257ca" strokeWidth="3" />
+                    <path d="M508.09,462.77l8.94-2.12c.3-.07.6-.07.9,0,.3.07.57.21.8.41.23.2.41.44.53.72.12.28.17.58.15.89l-.98,13.54c-.03.27,0,.55.08.82.08.26.23.5.41.71.19.2.42.36.67.46.26.1.53.15.81.14,1.39-.19,2.81.11,4.01.84,1.2.73,2.12,1.85,2.59,3.17" fill="none" stroke="#2257ca" strokeWidth="3" />
+                    <path d="M480.3,446.7c9.59-3.59,25.62.45,25.62.45,2.91-1.48,6.13-2.25,9.4-2.25s6.49.77,9.4,2.25" fill="none" stroke="#2257ca" strokeWidth="3" />
+                </g>
+            ),
+            rightStickFigure: (
+                <g>
+                    <ellipse cx="1400.53" cy="431.33" rx="7.51" ry="7.79" fill="none" stroke="#2257ca" strokeWidth="3" />
+                    <path d="M1402.13,438.95c2.11,10.28,2.83,20.8,2.12,31.26" fill="none" stroke="#2257ca" strokeWidth="3" />
+                    <path d="M1395.08,487.22c3.18-14.01,9.36-19.34,9.36-19.34,0,0,2.84,5.05,5.16,19.34" fill="none" stroke="#2257ca" strokeWidth="3" />
+                    <path d="M1404.55,462.62c-2.27-.1-4.45-.87-6.28-2.22-1.82-1.35-3.2-3.22-3.95-5.36-.2-.5-.25-1.04-.15-1.57.48-2.33,1.54-4.5,3.07-6.31,1.54-1.81,3.5-3.21,5.72-4.07,2.08.2,4.1.82,5.93,1.84s3.42,2.4,4.69,4.06c.44.59.68,1.3.68,2.04s-.24,1.45-.68,2.04c-2.43,3.44-5.48,6.4-9,8.72" fill="none" stroke="#2257ca" strokeWidth="3" />
+                </g>
+            ),
+            leftStickFigureCMU: (
+                <g>
+                    <circle cx="502.38" cy="433.45" r="7.79" fill="none" stroke="#07272D" strokeWidth="3" />
+                    <path d="M503.5,441.24s10.32,17.3,0,44.81h9.59" fill="none" stroke="#07272D" strokeWidth="3" />
+                    <path d="M508.09,462.77l8.94-2.12c.3-.07.6-.07.9,0,.3.07.57.21.8.41.23.2.41.44.53.72.12.28.17.58.15.89l-.98,13.54c-.03.27,0,.55.08.82.08.26.23.5.41.71.19.2.42.36.67.46.26.1.53.15.81.14,1.39-.19,2.81.11,4.01.84,1.2.73,2.12,1.85,2.59,3.17" fill="none" stroke="#07272D" strokeWidth="3" />
+                    <path d="M480.3,446.7c9.59-3.59,25.62.45,25.62.45,2.91-1.48,6.13-2.25,9.4-2.25s6.49.77,9.4,2.25" fill="none" stroke="#07272D" strokeWidth="3" />
+                </g>
+            ),
+            rightStickFigureCMU: (
+                <g>
+                    <ellipse cx="1400.53" cy="431.33" rx="7.51" ry="7.79" fill="none" stroke="#07272D" strokeWidth="3" />
+                    <path d="M1402.13,438.95c2.11,10.28,2.83,20.8,2.12,31.26" fill="none" stroke="#07272D" strokeWidth="3" />
+                    <path d="M1395.08,487.22c3.18-14.01,9.36-19.34,9.36-19.34,0,0,2.84,5.05,5.16,19.34" fill="none" stroke="#07272D" strokeWidth="3" />
+                    <path d="M1404.55,462.62c-2.27-.1-4.45-.87-6.28-2.22-1.82-1.35-3.2-3.22-3.95-5.36-.2-.5-.25-1.04-.15-1.57.48-2.33,1.54-4.5,3.07-6.31,1.54-1.81,3.5-3.21,5.72-4.07,2.08.2,4.1.82,5.93,1.84s3.42,2.4,4.69,4.06c.44.59.68,1.3.68,2.04s-.24,1.45-.68,2.04c-2.43,3.44-5.48,6.4-9,8.72" fill="none" stroke="#07272D" strokeWidth="3" />
+                </g>
+            )
+        };
+
+        const INITIAL_DATA = {
+            title: "Ask Yourself",
+            columns: [
+                { id: 1, title: "Siloed Team", line1: "Uncoordinated and", line2: "inefficient collaboration", cx: 265 },
+                { id: 2, title: "Weekly Co-planning", line1: "Focused meetings", line2: "solving problems", cx: 620 },
+                { id: 3, title: "Building Trust", line1: "Fostering trust", line2: "and collaboration", cx: 1040 },
+                { id: 4, title: "Collaborative Team", line1: "Coordinated and efficient", line2: "collaboration", cx: 1400 }
+            ]
+        };
+
+        function App() {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [canvasConfig, setCanvasConfig] = useState({ width: 1920, height: 1080 });
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+            setTitleColorOverride(null);
+
+                // Generic state update
+                if (typeof items !== 'undefined' && typeof setItems === 'function') {
+                    setItems(items.map((item, idx) => ({
+                        ...item,
+                        color: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                    })));
+                } else if (typeof data !== 'undefined' && typeof setData === 'function' && data.steps) {
+                    setData({
+                        ...data, steps: data.steps.map((step, idx) => ({
+                            ...step,
+                            color: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                        }))
+                    });
+                } else if (typeof data !== 'undefined' && typeof setData === 'function' && data.columns) {
+                    setData({
+                        ...data, columns: data.columns.map((col, idx) => ({
+                            ...col,
+                            color: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                        }))
+                    });
+                }
+            };
+
+            const [data, setData] = useState(INITIAL_DATA);
+            const [leftIcon, setLeftIcon] = useState(null);
+            const [rightIcon, setRightIcon] = useState(null);
+            const svgRef = useRef();
+
+            const handleTextChange = (colIndex, field, val) => {
+                const newCols = [...data.columns];
+                newCols[colIndex][field] = val;
+                setData({ ...data, columns: newCols });
+            };
+
+            const handleImageUpload = (side, e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        if (side === 'left') setLeftIcon(ev.target.result);
+                        else setRightIcon(ev.target.result);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const deleteIcon = (side) => {
+                if (side === 'left') setLeftIcon("none");
+                else setRightIcon("none");
+            };
+
+            const resetIcon = (side) => {
+                if (side === 'left') setLeftIcon(null);
+                else setRightIcon(null);
+            };
+
+
+            // â”€â”€ Font Embedding Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // Fetches Google Fonts CSS, extracts all woff2 URLs, downloads each
+            // as a base64 data URI, then returns a complete @font-face block
+            // suitable for embedding directly in an SVG <defs><style> element.
+            const buildEmbeddedFontStyle = async (googleFontsUrl) => {
+                try {
+                    // 1. Fetch the Google Fonts CSS (request woff2 via UA spoof)
+                    const cssResp = await fetch(googleFontsUrl, {
+                        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+                    });
+                    let css = await cssResp.text();
+
+                    // 2. Find every woff2 url(...) and replace with a data URI
+                    const fontUrls = [...css.matchAll(/url\(([^)]+\.(?:woff2|woff|ttf|otf)[^)]*)\)/gi)].map(m => m[1].replace(/["']/g, ''));
+                    const unique = [...new Set(fontUrls)];
+                    const cssBase = new URL(googleFontsUrl, location.href);
+
+                    await Promise.all(unique.map(async (url) => {
+                        try {
+                            const absUrl = new URL(url, cssBase).href;
+                            const resp = await fetch(absUrl);
+                            const buf = await resp.arrayBuffer();
+                            // Chunked btoa â€” avoids stack overflow on large font files
+                            const bytes = new Uint8Array(buf);
+                            let binary = '';
+                            const CHUNK = 8192;
+                            for (let i = 0; i < bytes.length; i += CHUNK) {
+                                binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+                            }
+                            const b64 = btoa(binary);
+                            const ext = (url.split('?')[0].match(/\.(\w+)$/) || [, 'woff2'])[1].toLowerCase();
+                            const mime = ext === 'ttf' ? 'font/ttf' : ext === 'otf' ? 'font/otf' : ext === 'woff' ? 'font/woff' : 'font/woff2';
+                            const dataUri = `url('data:${mime};base64,${b64}')`;
+                            css = css.split(`url(${url})`).join(dataUri);
+                            css = css.split(`url('${url}')`).join(dataUri);
+                            css = css.split(`url("${url}")`).join(dataUri);
+                        } catch (e) { /* skip failed font â€” graceful degradation */ }
+                    }));
+
+                    return css;
+                } catch (e) {
+                    return '';
+                }
+            };
+
+            // Clones the SVG, embeds fonts as base64 @font-face rules,
+            // and stamps explicit width/height so browsers render at full resolution.
+            const getEmbeddedSVGString = async () => {
+                const fontStyle = await buildEmbeddedFontStyle(currentTheme.fontUrl);
+                const clone = svgRef.current.cloneNode(true);
+
+                // â‘  Stamp explicit pixel dimensions so <img> renders at viewBox size
+                const vb = svgRef.current.viewBox.baseVal;
+                clone.setAttribute('width', vb.width);
+                clone.setAttribute('height', vb.height);
+
+                // â‘¡ Replace the <style> inside <defs> with embedded @font-face version
+                const styleEl = clone.querySelector('defs style');
+                if (styleEl && fontStyle) {
+                    const existing = styleEl.textContent.replace(/@import url\([^)]+\);?\s*/g, '');
+                    styleEl.textContent = fontStyle + '\n' + existing;
+                }
+                return new XMLSerializer().serializeToString(clone);
+            };
+            // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+            const handleExportPNG = async () => {
+                const svgString = await getEmbeddedSVGString();
+                const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+
+                const img = new Image();
+                img.onerror = () => { URL.revokeObjectURL(url); alert('PNG export failed â€” please try again.'); };
+                img.onload = () => {
+                    const vb = svgRef.current.viewBox.baseVal;
+                    const scale = 2;                          // 2Ã— for crisp high-res output
+                    const canvas = document.createElement('canvas');
+                    canvas.width  = vb.width  * scale;        // e.g. 3840
+                    canvas.height = vb.height * scale;        // e.g. 2160
+
+                    const ctx = canvas.getContext('2d');
+                    // â‘¢ White background â€” prevents transparent/black fill in PNG
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    URL.revokeObjectURL(url);
+
+                    const pngUrl = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = pngUrl;
+                    a.download = '2_man_strick_mountain.png';
+                    a.click();
+                };
+                img.src = url;
+            };
+
+            const downloadSVG = async () => {
+                const svgString = await getEmbeddedSVGString();
+                const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'mountain-gap.svg';
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            };
+
+            return (
+                <div className="flex h-screen w-screen overflow-hidden">
+                    {/* --- Sidebar --- */}
+                    <div className="w-96 bg-white border-r border-slate-200 flex flex-col z-20 shadow-xl">
+                        <div className="p-6 border-b border-slate-100 bg-slate-50">
+                            <h2 className="text-xl font-bold text-slate-800">Mountain Generator</h2>
+                            {/* Style Palette Selection */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                        </div>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasConfig.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasConfig.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                            {/* Main Title */}
+                            <div>
+                                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">Main Title (96px)</label>
+                                <input
+                                    className="w-full p-2 border border-slate-300 rounded text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                                    value={data.title}
+                                    onChange={(e) => setData({ ...data, title: e.target.value })}
+                                />
+
+                <div style={{marginTop:'6px'}}>
+                  <label style={{fontSize:'10px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Title Color</label>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:'6px'}}>
+                    {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v,i,a)=>a.indexOf(v)===i).map(c=>(
+                      <button key={c} onClick={()=>setTitleColorOverride(c)} style={{width:20,height:20,borderRadius:'50%',background:c,border:titleColorOverride===c?'2px solid #334155':'2px solid transparent',cursor:'pointer',padding:0,boxShadow:'0 1px 3px rgba(0,0,0,.12)'}} title={c} />
+                    ))}
+                  </div>
+                </div>
+                            </div>
+
+                            {/* Left Icon Controls */}
+                            <div className="p-4 bg-blue-50 rounded-lg border border-blue-100">
+                                <div className="flex justify-between items-center mb-2">
+                                    <h3 className="font-bold text-blue-800 text-sm">Left Figure</h3>
+                                    {leftIcon !== null && (
+                                        <button onClick={() => resetIcon('left')} className="text-[10px] text-blue-600 hover:underline">Reset to Default</button>
+                                    )}
+                                </div>
+                                <div className="flex gap-2">
+                                    <label className="flex-1 cursor-pointer bg-white border border-blue-200 hover:bg-blue-100 text-blue-700 text-[10px] py-2 rounded text-center font-bold uppercase transition">
+                                        Upload
+                                        <input type="file" className="hidden" accept="image/*" onChange={(e) => handleImageUpload('left', e)} />
+                                    </label>
+                                    <button onClick={() => deleteIcon('left')} className="bg-red-100 hover:bg-red-200 text-red-600 px-3 rounded font-bold text-xs transition">Ã¢Å“â€¢</button>
+                                </div>
+                            </div>
+
+                            {/* Right Icon Controls */}
+                            <div className="p-4 bg-blue-50 rounded-lg border border-blue-100">
+                                <div className="flex justify-between items-center mb-2">
+                                    <h3 className="font-bold text-blue-800 text-sm">Right Figure</h3>
+                                    {rightIcon !== null && (
+                                        <button onClick={() => resetIcon('right')} className="text-[10px] text-blue-600 hover:underline">Reset to Default</button>
+                                    )}
+                                </div>
+                                <div className="flex gap-2">
+                                    <label className="flex-1 cursor-pointer bg-white border border-blue-200 hover:bg-blue-100 text-blue-700 text-[10px] py-2 rounded text-center font-bold uppercase transition">
+                                        Upload
+                                        <input type="file" className="hidden" accept="image/*" onChange={(e) => handleImageUpload('right', e)} />
+                                    </label>
+                                    <button onClick={() => deleteIcon('right')} className="bg-red-100 hover:bg-red-200 text-red-600 px-3 rounded font-bold text-xs transition">Ã¢Å“â€¢</button>
+                                </div>
+                            </div>
+
+                            {/* Column Inputs */}
+                            {data.columns.map((col, i) => (
+                                <div key={col.id} className="border-t pt-4">
+                                    <h3 className="font-bold text-slate-500 text-xs uppercase mb-3">Column {col.id}</h3>
+                                    <div className="space-y-2">
+                                        <input
+                                            className="w-full p-2 border rounded text-xs font-bold"
+                                            value={col.title}
+                                            placeholder="Header (40px)"
+                                            onChange={(e) => handleTextChange(i, 'title', e.target.value)}
+                                        />
+                                        <input
+                                            className="w-full p-2 border rounded text-xs"
+                                            value={col.line1}
+                                            placeholder="Line 1 (36px)"
+                                            onChange={(e) => handleTextChange(i, 'line1', e.target.value)}
+                                        />
+                                        <input
+                                            className="w-full p-2 border rounded text-xs"
+                                            value={col.line2}
+                                            placeholder="Line 2 (36px)"
+                                            onChange={(e) => handleTextChange(i, 'line2', e.target.value)}
+                                        />
+
+                                <div style={{marginTop:'6px'}}>
+                                  <span style={{fontSize:'9px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Color</span>
+                                  <div style={{display:'flex',flexWrap:'wrap',gap:'4px'}}>
+                                    {(window.THEME_PALETTES[styleMode]||window.THEME_PALETTES.COURSERA).map(_c=>(
+                                      <button key={_c} onClick={()=>{setData(prev=>{const nc=[...prev.columns];nc[i].color=_c;return{...prev,columns:nc};})}} style={{width:18,height:18,borderRadius:'50%',background:_c,border:col.color===_c?'2px solid #1e293b':'2px solid transparent',cursor:'pointer',padding:0,flexShrink:0,boxShadow:'0 1px 3px rgba(0,0,0,.15)'}} title={_c} />
+                                    ))}
+                                  </div>
+                                </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="p-6 border-t bg-slate-50">
+                            <div className="grid grid-cols-2 gap-4 mt-8">
+                                <button onClick={downloadSVG} className=" bg-slate-900 text-white py-3 rounded-lg font-bold hover:bg-black transition shadow-lg text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className=" bg-slate-900 text-white py-3 rounded-lg font-bold hover:bg-black transition shadow-lg bg-slate-800 hover:bg-slate-900 text-[10px] uppercase tracking-widest text-white">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* --- Canvas --- */}
+                    <div className="flex-1 canvas-area flex items-center justify-center p-8 overflow-auto">
+                        <div className="bg-white shadow-2xl rounded-sm w-full max-w-[1200px] flex items-center justify-center relative border border-slate-200" style={{ aspectRatio: `${canvasConfig.width} / ${canvasConfig.height}` }}>
+                            <svg ref={svgRef} viewBox={`0 0 ${canvasConfig.width} ${canvasConfig.height}`} className="w-full h-full">
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .title-font { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 700; font-size: ${styleMode === 'CSP' ? '40px' : (currentTheme.titleSize || '96px')}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: ${currentTheme.titleAnchor || 'middle'}; }
+                                        .header-font { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.labelSize}; fill: ${currentTheme.colors.text || '#0f1114'}; }
+                                        .body-font { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 32px; fill: ${currentTheme.colors.text || '#0f1114'}; }
+                                    `}</style>
+                                </defs>
+
+                                <g transform={canvasConfig.width === 1024 ? "translate(0, 72) scale(0.533333333333)" : undefined}>
+                                {/* Main Title */}
+                                <text x={currentTheme.titleX || 960} y={styleMode === 'CSP' ? 140 : 180} className="title-font">
+                                    {data.title}
+                                </text>
+
+                                {/* Mountains & Water */}
+                                <g>
+                                    {/* Left Mountain */}
+                                    <path d={PATHS.mountainLeftFill} fill={styleMode === 'COURSERA' ? "#2257ca" : currentTheme.colors.primary} />
+                                    <path d={PATHS.mountainLeftStroke} fill="none" stroke={styleMode === 'COURSERA' ? "#0c275d" : (titleColorOverride || currentTheme.colors.title)} strokeWidth="3" strokeMiterlimit="10" />
+
+                                    {/* Right Mountain */}
+                                    <path d={PATHS.mountainRightFill} fill={styleMode === 'COURSERA' ? "#2257ca" : currentTheme.colors.primary} />
+                                    <path d={PATHS.mountainRightStroke} fill="none" stroke={styleMode === 'COURSERA' ? "#0c275d" : (titleColorOverride || currentTheme.colors.title)} strokeWidth="3" strokeMiterlimit="10" />
+
+                                    {/* Water - Tiled to bridge the gap completely */}
+                                    {/* Using overlaps (e.g., 200px spacing) to ensure continuity without gaps */}
+                                    <path d={PATHS.water} fill="none" stroke={styleMode === 'CMU' ? currentTheme.colors.extraSecondary : "#0f1114"} strokeWidth="3" />
+                                    <g transform="translate(200, 0)">
+                                        <path d={PATHS.water} fill="none" stroke={styleMode === 'CMU' ? currentTheme.colors.extraSecondary : "#0f1114"} strokeWidth="3" />
+                                    </g>
+                                    <g transform="translate(400, 0)">
+                                        <path d={PATHS.water} fill="none" stroke={styleMode === 'CMU' ? currentTheme.colors.extraSecondary : "#0f1114"} strokeWidth="3" />
+                                    </g>
+                                    <g transform="translate(600, 0)">
+                                        <path d={PATHS.water} fill="none" stroke={styleMode === 'CMU' ? currentTheme.colors.extraSecondary : "#0f1114"} strokeWidth="3" />
+                                    </g>
+                                </g>
+
+                                {/* Dashed Bridge Line */}
+                                <path d="M1354.79,487.22h-789.59" fill="none" stroke={styleMode === 'CMU' ? currentTheme.colors.secondary : "#0f1114"} strokeWidth="3" strokeDasharray="10.61 14.86" />
+                                <line x1="1138.29" y1="474.56" x2="1138.29" y2="499.95" stroke={styleMode === 'CMU' ? currentTheme.colors.secondary : "#484848"} strokeWidth="3" />
+                                <line x1="781.71" y1="474.56" x2="781.71" y2="499.95" stroke={styleMode === 'CMU' ? currentTheme.colors.secondary : "#484848"} strokeWidth="3" />
+
+                                {/* Pink Anchors */}
+                                <path d="M565.21,487.22c0,7.03-5.7,12.74-12.74,12.74s-12.74-5.7-12.74-12.74,5.7-12.74,12.74-12.74,12.74,5.7,12.74,12.74Z" fill={styleMode === 'CMU' ? currentTheme.colors.accent : "#ef88e2"} stroke={styleMode === 'CMU' ? currentTheme.colors.primary : "#8b4d83"} strokeWidth="3" />
+                                <path d="M1380.26,487.22c0,7.03-5.7,12.74-12.74,12.74s-12.74-5.7-12.74-12.74,5.7-12.74,12.74-12.74,12.74,5.7,12.74,12.74Z" fill={styleMode === 'CMU' ? currentTheme.colors.accent : "#ef88e2"} stroke={styleMode === 'CMU' ? currentTheme.colors.primary : "#8b4d83"} strokeWidth="3" />
+
+                                {/* Text Columns */}
+                                {data.columns.map((col) => (
+                                    <g key={col.id} transform={`translate(${col.cx}, 300)`}>
+                                        <text textAnchor="middle" className="header-font">
+                                            {col.title}
+                                        </text>
+                                        <text textAnchor="middle" y="60" className="body-font">
+                                            <tspan x="0" dy="0">{col.line1}</tspan>
+                                            <tspan x="0" dy="42">{col.line2}</tspan>
+                                        </text>
+                                    </g>
+                                ))}
+
+                                {/* Icons (Stick Figures or Uploaded) */}
+                                {/* Left Icon Position: ~502, 433 */}
+                                <g>
+                                    {leftIcon === "none" ? null : (
+                                        leftIcon ? (
+                                            <image href={leftIcon} x="452" y="383" width="100" height="100" />
+                                        ) : (styleMode === 'CMU' ? PATHS.leftStickFigureCMU : PATHS.leftStickFigure)
+                                    )}
+                                </g>
+
+                                {/* Right Icon Position: ~1400, 431 */}
+                                <g>
+                                    {rightIcon === "none" ? null : (
+                                        rightIcon ? (
+                                            <image href={rightIcon} x="1350" y="381" width="100" height="100" />
+                                        ) : (styleMode === 'CMU' ? PATHS.rightStickFigureCMU : PATHS.rightStickFigure)
+                                    )}
+                                </g>
+
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

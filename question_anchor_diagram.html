@@ -1,0 +1,384 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Question Anchor Diagram Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .canvas-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .drawing-board {
+            background: white;
+            box-shadow: 0 40px 80px -15px rgba(0, 0, 0, 0.3);
+            transform-origin: center;
+            position: absolute;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const wrapText = (text, maxChars) => {
+            if (!text) return [];
+            const words = text.split(' ');
+            let lines = [];
+            let currentLine = words[0] || "";
+            for (let i = 1; i < words.length; i++) {
+                if ((currentLine + " " + words[i]).length < maxChars) {
+                    currentLine += " " + words[i];
+                } else {
+                    lines.push(currentLine);
+                    currentLine = words[i];
+                }
+            }
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const themes = window.DESIGN_THEMES || {};
+            const currentTheme = themes[styleMode] || themes.COURSERA || {
+                fontFamily: "'Source Sans Pro', sans-serif",
+                titleSize: '96px',
+                colors: { primary: '#0056d2', secondary: '#3f8dff', title: '#0055d4' }
+            };
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+            };
+
+            const [mainTitle, setMainTitle] = useState("How to identify and address AI agent failures?");
+
+            const [leftData, setLeftData] = useState({
+                title: "Obvious Failures",
+                items: [
+                    "Easily detectable issues like:",
+                    "Blank outputs",
+                    "Loop crashes",
+                    "Tool call errors"
+                ]
+            });
+
+            const [rightData, setRightData] = useState({
+                title: "Subtle Failures",
+                items: [
+                    "The agent forgets prior context",
+                    "It repeats steps unnecessarily",
+                    "It gives a technically correct answer-to the wrong question"
+                ]
+            });
+
+            const [scale, setScale] = useState(0.5);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                if (currentTheme.fontUrl) {
+                    const linkId = 'theme-font-link';
+                    let link = document.getElementById(linkId);
+                    if (!link) {
+                        link = document.createElement('link');
+                        link.id = linkId;
+                        link.rel = 'stylesheet';
+                        document.head.appendChild(link);
+                    }
+                    link.href = currentTheme.fontUrl;
+                }
+            }, [styleMode]);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = Math.max(100, containerRef.current.offsetWidth - 80);
+                        const h = Math.max(100, containerRef.current.offsetHeight - 80);
+                        setScale(Math.max(0.05, Math.min(w / canvasSize.width, h / canvasSize.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                setTimeout(handleResize, 100);
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            const updateItem = (side, index, value) => {
+                if (side === 'left') {
+                    setLeftData(prev => ({ ...prev, items: prev.items.map((it, i) => i === index ? value : it) }));
+                } else {
+                    setRightData(prev => ({ ...prev, items: prev.items.map((it, i) => i === index ? value : it) }));
+                }
+            };
+
+            const addItem = (side) => {
+                if (side === 'left') {
+                    setLeftData(prev => prev.items.length < 5 ? { ...prev, items: [...prev.items, "New Point"] } : prev);
+                } else {
+                    setRightData(prev => prev.items.length < 5 ? { ...prev, items: [...prev.items, "New Point"] } : prev);
+                }
+            };
+
+            const removeItem = (side, index) => {
+                if (side === 'left') {
+                    setLeftData(prev => prev.items.length > 1 ? { ...prev, items: prev.items.filter((_, i) => i !== index) } : prev);
+                } else {
+                    setRightData(prev => prev.items.length > 1 ? { ...prev, items: prev.items.filter((_, i) => i !== index) } : prev);
+                }
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('anchor-svg');
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'question_anchor_diagram.png';
+                    a.click();
+                });
+            };
+
+            const handleExport = () => {
+                const svgClone = document.getElementById('anchor-svg').cloneNode(true);
+                if (!svgClone.getAttribute('xmlns')) svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                const serializer = new XMLSerializer();
+                const svgData = serializer.serializeToString(svgClone);
+                const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svgData], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'question-anchor-diagram.svg';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            const Q_MARK_PATH = "M401.88,774.56c0-57.22,33.56-86.85,65.34-114.9,28.57-25.22,55.69-49.17,55.69-90.74s-25.46-71.08-73.01-71.08c-51.67,0-76.75,34.98-79.75,88.94h-84.62c2.62-105.32,67.02-163,165.49-163s160.62,61.78,160.62,146.25c0,63.76-35.87,94.94-69.21,123.92-28.93,25.15-55.95,48.63-55.95,90.31v24.68h-84.61v-34.37ZM401.88,904.13v-63.46h84.61v63.46";
+
+            const LEFT_X = 704;
+            const RIGHT_X = 1215;
+            const TOP_Y = 504;
+            const BOTTOM_Y = 903;
+
+            return (
+                <div className="flex h-screen">
+                    <aside className="w-[450px] bg-white border-r flex flex-col shadow-2xl z-20 p-8 overflow-y-auto hide-scrollbar">
+                        <h1 className="text-xl font-bold text-blue-700 mb-4 border-b pb-2 uppercase tracking-tighter">Question Anchor Diagram</h1>
+
+                        <div className="mb-3">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1920 x 1080
+                                </button>
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1024 x 720
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                            <div className="flex gap-2">
+                                {Object.keys(themes).map(mode => (
+                                    <button
+                                        key={mode}
+                                        onClick={() => applyThemePalette(mode)}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {themes[mode].name.split(' ')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-6">
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Header</label>
+                                <textarea className="w-full p-2 border rounded font-semibold text-sm h-16 resize-none" value={mainTitle} onChange={e => setMainTitle(e.target.value)} />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(currentTheme.colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                <div className="flex justify-between items-center mb-2">
+                                    <input className="font-bold text-sm bg-transparent border-b border-transparent focus:border-blue-500 outline-none w-32" value={leftData.title} onChange={e => setLeftData(prev => ({ ...prev, title: e.target.value }))} />
+                                    <button onClick={() => addItem('left')} className="text-[10px] bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700">+ Add</button>
+                                </div>
+                                <div className="space-y-2">
+                                    {leftData.items.map((item, i) => (
+                                        <div key={i} className="flex gap-2">
+                                            <input className="w-full p-1 border rounded text-xs" value={item} onChange={e => updateItem('left', i, e.target.value)} />
+                                            <button onClick={() => removeItem('left', i)} className="text-red-500 font-bold px-1 text-[10px]">&times;</button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                <div className="flex justify-between items-center mb-2">
+                                    <input className="font-bold text-sm bg-transparent border-b border-transparent focus:border-blue-500 outline-none w-32" value={rightData.title} onChange={e => setRightData(prev => ({ ...prev, title: e.target.value }))} />
+                                    <button onClick={() => addItem('right')} className="text-[10px] bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700">+ Add</button>
+                                </div>
+                                <div className="space-y-2">
+                                    {rightData.items.map((item, i) => (
+                                        <div key={i} className="flex gap-2">
+                                            <input className="w-full p-1 border rounded text-xs" value={item} onChange={e => updateItem('right', i, e.target.value)} />
+                                            <button onClick={() => removeItem('right', i)} className="text-red-500 font-bold px-1 text-[10px]">&times;</button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExport} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 text-[10px] uppercase tracking-widest">SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 text-[10px] uppercase tracking-widest">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 canvas-area bg-slate-200" ref={containerRef}>
+                        <div
+                            className="drawing-board"
+                            style={{
+                                width: `${canvasSize.width}px`,
+                                height: `${canvasSize.height}px`,
+                                transform: `scale(${scale})`
+                            }}
+                        >
+                            <svg
+                                id="anchor-svg"
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                className="w-full h-full bg-white"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl || ''}');
+                                        .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize || '96px'}; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; }
+                                        .font-header { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 40px; fill: ${currentTheme.colors.text || '#0f1114'}; }
+                                        .font-body { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 36px; fill: ${currentTheme.colors.text || '#0f1114'}; }
+                                    `}</style>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="#ffffff" />
+
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    {/* Main Title */}
+                                    <text x="960" y="180" textAnchor="middle" className="font-title">
+                                        {wrapText(mainTitle, 35).map((line, i) => (
+                                            <tspan x="960" dy={i === 0 ? 0 : 110} key={i}>{line}</tspan>
+                                        ))}
+                                    </text>
+
+                                    {/* Question Mark Icon */}
+                                    <path d={Q_MARK_PATH} fill={currentTheme.colors.primary} />
+
+                                    {/* Horizontal Line */}
+                                    <line x1="190" y1={BOTTOM_Y} x2="1730" y2={BOTTOM_Y} stroke={currentTheme.colors.secondary || currentTheme.colors.primary} strokeWidth="2" strokeLinecap="round" />
+
+                                    {/* --- LEFT GROUP --- */}
+                                    <line x1={LEFT_X} y1={TOP_Y} x2={LEFT_X} y2={BOTTOM_Y} stroke={currentTheme.colors.secondary || currentTheme.colors.primary} strokeWidth="2" strokeLinecap="round" />
+                                    <circle cx={LEFT_X} cy={TOP_Y} r="11" fill={currentTheme.colors.secondary || '#ffc936'} stroke={currentTheme.colors.primary} strokeWidth="3" />
+                                    <circle cx={LEFT_X} cy={BOTTOM_Y} r="11" fill={currentTheme.colors.primary} />
+
+                                    <text x={LEFT_X + 50} y={TOP_Y + 15} className="font-header">{leftData.title}</text>
+                                    <g transform={`translate(${LEFT_X + 50}, ${TOP_Y + 80})`}>
+                                        {leftData.items.map((item, i) => (
+                                            <text key={i} y={i * 85} className="font-body">
+                                                {wrapText(item, 35).map((line, li) => (
+                                                    <tspan x="0" dy={li === 0 ? 0 : 45} key={li}>{line}</tspan>
+                                                ))}
+                                            </text>
+                                        ))}
+                                    </g>
+
+                                    {/* --- RIGHT GROUP --- */}
+                                    <line x1={RIGHT_X} y1={TOP_Y} x2={RIGHT_X} y2={BOTTOM_Y} stroke={currentTheme.colors.secondary || currentTheme.colors.primary} strokeWidth="2" strokeLinecap="round" />
+                                    <circle cx={RIGHT_X} cy={TOP_Y} r="11" fill={currentTheme.colors.secondary || '#ffc936'} stroke={currentTheme.colors.primary} strokeWidth="3" />
+                                    <circle cx={RIGHT_X} cy={BOTTOM_Y} r="11" fill={currentTheme.colors.primary} />
+
+                                    <text x={RIGHT_X + 50} y={TOP_Y + 15} className="font-header">{rightData.title}</text>
+                                    <g transform={`translate(${RIGHT_X + 50}, ${TOP_Y + 80})`}>
+                                        {rightData.items.map((item, i) => (
+                                            <text key={i} y={i * 85} className="font-body">
+                                                {wrapText(item, 35).map((line, li) => (
+                                                    <tspan x="0" dy={li === 0 ? 0 : 45} key={li}>{line}</tspan>
+                                                ))}
+                                            </text>
+                                        ))}
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

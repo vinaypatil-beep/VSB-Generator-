@@ -1,0 +1,679 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Process Card Generator (Dynamic) - Fixed Text & Upload</title>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-content {
+            background: #0f172a;
+            width: 900px;
+            max-height: 85vh;
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            color: #f8fafc;
+            border: 1px solid #1e293b;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 24px 32px;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e293b;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+            background: #0f172a;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 16px;
+        }
+
+        .icon-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            background: #334155;
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+
+        .icon-btn img,
+        .icon-btn svg {
+            width: 40px;
+            height: 40px;
+            object-fit: contain;
+            filter: brightness(0) invert(1);
+            opacity: 0.8;
+            transition: opacity 0.3s;
+        }
+
+        .icon-btn:hover img,
+        .icon-btn:hover svg {
+            opacity: 1;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .icon-btn:hover .icon-label {
+            color: #ffffff;
+        }
+
+        .modal-search {
+            padding: 20px 32px;
+            border-bottom: 1px solid #1e293b;
+            background: #0f172a;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 16px 20px;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            background: #1e293b;
+            color: #ffffff;
+            font-size: 16px;
+            transition: all 0.3s;
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+        }
+
+        .search-input::placeholder {
+            color: #64748b;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 2px;
+        }
+    </style>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-gray-100 h-screen overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // ── NEW: Canvas size presets ──
+        const CANVAS_SIZES = {
+            '1920x1080': { width: 1920, height: 1080, label: '1920×1080' },
+            '1024x720': { width: 1024, height: 720, label: '1024×720' },
+        };
+
+        const IconLayers = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const UploadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [searchTerm, setSearchTerm] = useState("");
+            if (!isOpen) return null;
+            const keys = Object.keys(window.ICON_MANIFEST || {}).filter(key => key.toLowerCase().includes(searchTerm.toLowerCase()));
+            return (
+                <div className="modal-overlay" style={{ display: 'flex' }} onClick={onClose}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 className="text-2xl font-bold tracking-tight">Icon Library</h2>
+                            <button onClick={onClose} className="text-gray-400 hover:text-white text-3xl transition-colors">&times;</button>
+                        </div>
+                        <div className="modal-search">
+                            <input type="text" placeholder="Search premium icons..." className="search-input" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} autoFocus />
+                        </div>
+                        <div className="modal-body">
+                            <div className="icon-grid">
+                                {keys.length > 0 ? keys.map(filename => (
+                                    <div key={filename} className="icon-btn" onClick={() => onSelect(filename)}>
+                                        <div dangerouslySetInnerHTML={{ __html: window.ICON_MANIFEST[filename].replace('<svg', '<svg width="40" height="40" fill="white"') }} />
+                                        <div className="icon-label">{filename.replace('.svg', '').replace(/-/g, ' ')}</div>
+                                    </div>
+                                )) : <div className="col-span-full text-center text-gray-400 py-12"><div className="text-4xl mb-4">🔍</div><p>No icons found</p></div>}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const DEFAULT_SVGS = [
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />,
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />,
+            <circle cx="12" cy="12" r="10" />
+        ];
+
+        const wrapTextSVG = (text, maxChars) => {
+            if (!text) return [];
+            const rawLines = text.split('\n');
+            const finalLines = [];
+            rawLines.forEach(rawLine => {
+                const words = rawLine.split(' ');
+                let currentLine = "";
+                words.forEach(word => {
+                    if ((currentLine + " " + word).trim().length <= maxChars) { currentLine = (currentLine + " " + word).trim(); }
+                    else { if (currentLine) finalLines.push(currentLine); currentLine = word; }
+                });
+                if (currentLine) finalLines.push(currentLine);
+            });
+            return finalLines;
+        };
+
+        const AutoTextArea = ({ value, onChange, placeholder, className, rows }) => {
+            const textareaRef = useRef(null);
+            useEffect(() => {
+                if (textareaRef.current) {
+                    textareaRef.current.style.height = "auto";
+                    textareaRef.current.style.height = textareaRef.current.scrollHeight + "px";
+                }
+            }, [value]);
+            return <textarea ref={textareaRef} value={value} onChange={onChange} placeholder={placeholder} className={className} rows={rows || 1} />;
+        };
+
+        const App = () => {
+            // ── NEW: canvas size state ──
+            const [canvasSizeKey, setCanvasSizeKey] = useState('1920x1080');
+            const canvas = CANVAS_SIZES[canvasSizeKey];
+            const CANVAS_W = canvas.width;
+            const CANVAS_H = canvas.height;
+            const S = CANVAS_W / 1920;
+
+            // Sizes scale by S
+            const CARD_WIDTH = Math.round(367 * S);
+            const CARD_HEIGHT = Math.round(605 * S);
+            const CARD_GAP = Math.round(20 * S);
+            const CARD_RADIUS = Math.round(30 * S);
+
+            // Internal card positions (relative to card origin) scale by S
+            const ICON_Y = Math.round(100 * S);
+            const ICON_R_OUTER = Math.round(79 * S);
+            const ICON_R_INNER = Math.round(75 * S);
+            const ICON_STROKE_W = Math.max(1, Math.round(3 * S));
+            const TITLE_Y_START = Math.round(230 * S);
+            const TITLE_DY = Math.round(48 * S);
+            const BODY_DY = Math.round(44 * S);
+            const GAP_BETWEEN_BLOCKS = Math.round(50 * S);
+
+            // Y positions on canvas proportional to canvas height
+            const LOW_Y = Math.round((322.35 / 1071) * CANVAS_H);
+            const HIGH_Y = Math.round((261.35 / 1071) * CANVAS_H);
+            const TITLE_Y_NORMAL = Math.round((183 / 1071) * CANVAS_H);
+            const TITLE_Y_CSP = Math.round((120 / 1071) * CANVAS_H);
+
+            // Font sizes (px values for use in CSS template)
+            const cardTitleFontPx = Math.round(40 * S);
+            const cardBodyFontPx = Math.round(36 * S);
+            const cardNumberFontPx = Math.round(80 * S);
+
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const mainTitleFontPx = Math.round((parseInt(currentTheme.titleSize, 10) || 96) * S);
+
+            const [color1, setColor1] = useState(currentTheme.colors.primary);
+            const [color2, setColor2] = useState(currentTheme.colors.secondary);
+            const [mainTitle, setMainTitle] = useState("How to configure Playwright?");
+            const [iconColor, setIconColor] = useState('#ffffff');
+            const [cards, setCards] = useState([
+                { id: 1, title: "Specify Test\nDirectory", body: "Define where tests\nare located to\nensure they are\ncorrectly identified.", uploadedIcon: null, libraryIcon: null, iconScale: 1.25, iconStrokeWidth: 1.5, showNumber: false },
+                { id: 2, title: "Configure\nTimeout\nValues", body: "Set time limits for\ntests to prevent\nindefinite\nexecution.", uploadedIcon: null, libraryIcon: null, iconScale: 1.25, iconStrokeWidth: 1.5, showNumber: false },
+                { id: 3, title: "Adjust\nParallel\nExecution", body: "Control the number\nof tests running\nsimultaneously to\noptimize performance.", uploadedIcon: null, libraryIcon: null, iconScale: 1.25, iconStrokeWidth: 1.5, showNumber: false },
+                { id: 4, title: "Enable Trace\nOptions", body: "Capture detailed\ntest execution data\nfor debugging and\nanalysis.", uploadedIcon: null, libraryIcon: null, iconScale: 1.25, iconStrokeWidth: 1.5, showNumber: false }
+            ]);
+
+            const [isIconPopupOpen, setIsIconPopupOpen] = useState(false);
+            const [activeCardIndex, setActiveCardIndex] = useState(null);
+            const svgRef = useRef(null);
+            const containerRef = useRef(null);
+            const [previewScale, setPreviewScale] = useState(0.5);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = Math.max(100, containerRef.current.offsetWidth - 80);
+                        const h = Math.max(100, containerRef.current.offsetHeight - 80);
+                        setPreviewScale(Math.max(0.1, Math.min(w / CANVAS_W, h / CANVAS_H)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                setTimeout(handleResize, 100);
+                return () => window.removeEventListener('resize', handleResize);
+            }, [CANVAS_W, CANVAS_H]);
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                setColor1(newTheme.colors.primary);
+                setColor2(newTheme.colors.secondary);
+            };
+
+            const handleLibraryIconSelect = (filename) => {
+                const rawContent = window.ICON_MANIFEST[filename];
+                if (!rawContent) return;
+                const processed = rawContent
+                    .replace(/<\?xml.*?\?>/gi, '')
+                    .replace(/<!DOCTYPE[^>]*>/gi, '')
+                    .replace(/fill="(?!none)[^"]*"/gi, 'fill="none"')
+                    .replace(/stroke="[^"]*"/gi, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/gi, '')
+                    .replace(/width="[^"]*"/gi, '')
+                    .replace(/height="[^"]*"/gi, '')
+                    .replace('<svg', '<svg width="24" height="24"');
+                const newCards = [...cards];
+                newCards[activeCardIndex] = { ...newCards[activeCardIndex], libraryIcon: processed, uploadedIcon: null };
+                setCards(newCards);
+                setIsIconPopupOpen(false);
+            };
+
+            const addCard = () => {
+                if (cards.length >= 5) return;
+                const newId = cards.length > 0 ? Math.max(...cards.map(c => c.id)) + 1 : 1;
+                setCards([...cards, { id: newId, title: "New Step Title", body: "Enter description here...", uploadedIcon: null, libraryIcon: null, iconScale: 1.25, iconStrokeWidth: 1.5, showNumber: false }]);
+            };
+
+            const removeCard = () => {
+                if (cards.length <= 1) return;
+                const newCards = [...cards];
+                newCards.pop();
+                setCards(newCards);
+            };
+
+            const updateCard = (index, field, value) => {
+                const newCards = [...cards];
+                newCards[index][field] = value;
+                setCards(newCards);
+            };
+
+            const handleFileUpload = (index, event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    const isSvg = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const newCards = [...cards];
+                        if (isSvg) {
+                            let svgText = e.target.result
+                                .replace(/<\?xml[^?]*\?>/gi, '')
+                                .replace(/<!DOCTYPE[^>]*>/gi, '')
+                                .replace(/fill="(?!none)[^"]*"/g, 'fill="none"')
+                                .replace(/stroke="[^"]*"/g, 'stroke="currentColor"')
+                                .replace(/stroke-width="[^"]*"/g, '');
+                            const vbMatch = svgText.match(/viewBox="([^"]*)"/i);
+                            const wMatch = svgText.match(/\bwidth="([^"px%]*)"/i);
+                            const hMatch = svgText.match(/\bheight="([^"px%]*)"/i);
+                            let viewBox = '';
+                            if (vbMatch) viewBox = `viewBox="${vbMatch[1]}"`;
+                            else if (wMatch && hMatch) viewBox = `viewBox="0 0 ${parseFloat(wMatch[1]) || 24} ${parseFloat(hMatch[1]) || 24}"`;
+                            else viewBox = 'viewBox="0 0 24 24"';
+                            svgText = svgText.replace(/\bwidth="[^"]*"/gi, '').replace(/\bheight="[^"]*"/gi, '');
+                            svgText = svgText.replace('<svg', `<svg width="24" height="24" ${viewBox}`);
+                            newCards[index].uploadedIcon = svgText;
+                        } else {
+                            newCards[index].uploadedIcon = e.target.result;
+                        }
+                        newCards[index].libraryIcon = null;
+                        setCards(newCards);
+                    };
+                    if (isSvg) reader.readAsText(file);
+                    else reader.readAsDataURL(file);
+                }
+                event.target.value = null;
+            };
+
+            const removeIcon = (index) => {
+                const newCards = [...cards];
+                newCards[index].uploadedIcon = null;
+                newCards[index].libraryIcon = null;
+                setCards(newCards);
+            };
+
+            const toggleNumber = (index) => {
+                const newCards = [...cards];
+                newCards[index].showNumber = !newCards[index].showNumber;
+                setCards(newCards);
+            };
+
+            const buildExportStyle = () => `
+                @import url('${currentTheme.fontUrl}');
+                .main-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${mainTitleFontPx}px; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                .card-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${cardTitleFontPx}px; fill: #f4f4f4; }
+                .card-body  { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: ${cardBodyFontPx}px; fill: #f4f4f4; }
+                .card-number{ font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${cardNumberFontPx}px; }
+            `;
+
+            const handleExportPNG = () => {
+                const svgEl = svgRef.current.cloneNode(true);
+                const style = document.createElement('style');
+                style.textContent = buildExportStyle();
+                svgEl.prepend(style);
+                svgEl.setAttribute('width', CANVAS_W);
+                svgEl.setAttribute('height', CANVAS_H);
+
+                const svgData = new XMLSerializer().serializeToString(svgEl);
+                const canvasEl = document.createElement("canvas");
+                canvasEl.width = CANVAS_W; canvasEl.height = CANVAS_H;
+                const ctx = canvasEl.getContext("2d");
+                const img = new Image();
+                const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(svgBlob);
+                img.onload = () => {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+                    ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
+                    const a = document.createElement("a");
+                    a.href = canvasEl.toDataURL("image/png");
+                    a.download = `Process_Cards_${CANVAS_W}x${CANVAS_H}.png`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+            };
+
+            const downloadSVG = () => {
+                const svgEl = svgRef.current.cloneNode(true);
+                const style = document.createElement('style');
+                style.textContent = buildExportStyle();
+                svgEl.prepend(style);
+                svgEl.setAttribute('width', CANVAS_W);
+                svgEl.setAttribute('height', CANVAS_H);
+                const blob = new Blob([new XMLSerializer().serializeToString(svgEl)], { type: "image/svg+xml;charset=utf-8" });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = `process-cards-${CANVAS_W}x${CANVAS_H}.svg`;
+                link.click();
+            };
+
+            const layoutData = (() => {
+                const totalCards = cards.length;
+                const totalWidth = (totalCards * CARD_WIDTH) + ((totalCards - 1) * CARD_GAP);
+                const startX = (CANVAS_W - totalWidth) / 2;
+                return cards.map((card, i) => {
+                    const isLow = i % 2 === 0;
+                    return { x: startX + (i * (CARD_WIDTH + CARD_GAP)), y: isLow ? LOW_Y : HIGH_Y, color: card.color || (isLow ? color1 : color2), iconY: ICON_Y };
+                });
+            })();
+
+            return (
+                <div className="flex h-screen text-slate-700 font-sans overflow-hidden">
+                    <IconModal isOpen={isIconPopupOpen} onClose={() => setIsIconPopupOpen(false)} onSelect={handleLibraryIconSelect} />
+                    <div className="w-[450px] bg-white border-r border-gray-200 flex flex-col shadow-lg z-10 hide-scrollbar overflow-y-auto">
+                        <div className="p-6 border-b border-gray-200 bg-slate-50">
+                            <h1 className="text-xl font-bold text-blue-900 mb-1 italic tracking-tighter">Process Card Generator</h1>
+
+                            {/* ── NEW: Canvas Size Toggle ── */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(CANVAS_SIZES).map(key => (
+                                        <button key={key} onClick={() => setCanvasSizeKey(key)} className={`flex-1 py-1.5 px-2 rounded text-[10px] font-extrabold uppercase transition-all border-2 ${canvasSizeKey === key ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}>
+                                            {CANVAS_SIZES[key].label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button key={mode} onClick={() => applyThemePalette(mode)} className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}>{window.DESIGN_THEMES[mode].name.split(' ')[0]}</button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={addCard} disabled={cards.length >= 5} className="flex-1 py-2 rounded text-xs font-bold transition bg-blue-600 text-white disabled:bg-gray-200">+ Add Card</button>
+                                <button onClick={removeCard} disabled={cards.length <= 1} className="flex-1 py-2 rounded text-xs font-bold transition bg-red-100 text-red-600 disabled:bg-gray-200">- Remove</button>
+                            </div>
+                        </div>
+                        <div className="flex-1 p-6 space-y-6">
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Diagram Title</label>
+                                    <input type="text" value={mainTitle} onChange={(e) => setMainTitle(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded focus:border-blue-500 text-sm font-bold outline-none" />
+                                    <div style={{ marginTop: '6px' }}>
+                                        <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                            {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                                <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style={{ marginTop: '8px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Icon Stroke Width</label>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <input type="range" min="0.5" max="8" step="0.5" value={iconStrokeWidth} onChange={e => setIconStrokeWidth(parseFloat(e.target.value))} style={{ flex: 1, accentColor: '#3b82f6' }} />
+                                        <span style={{ fontSize: '11px', color: '#64748b', minWidth: '36px' }}>{iconStrokeWidth}px</span>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Low Cards</label><input type="color" value={color1} onChange={(e) => setColor1(e.target.value)} className="w-full h-8 rounded cursor-pointer border border-gray-200" /></div>
+                                    <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">High Cards</label><input type="color" value={color2} onChange={(e) => setColor2(e.target.value)} className="w-full h-8 rounded cursor-pointer border border-gray-200" /></div>
+                                </div>
+                                <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Icon/Number Color</label><div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200"><button onClick={() => setIconColor('#ffffff')} className={`flex-1 py-1 text-xs font-bold rounded-md ${iconColor === '#ffffff' ? 'bg-white text-blue-600 shadow-sm' : ''}`}>White</button><button onClick={() => setIconColor('#000000')} className={`flex-1 py-1 text-xs font-bold rounded-md ${iconColor === '#000000' ? 'bg-white text-blue-600 shadow-sm' : ''}`}>Black</button></div></div>
+                            </div>
+                            <hr className="border-gray-200" />
+                            <div className="space-y-6">
+                                {cards.map((card, idx) => (
+                                    <div key={card.id} className="p-4 bg-slate-50 border border-gray-200 rounded-xl space-y-3 shadow-sm">
+                                        <div className="flex justify-between items-center"><div className="bg-slate-200 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded">Card {idx + 1}</div><button onClick={() => toggleNumber(idx)} className="text-[10px] font-bold uppercase px-2 py-1 bg-white border border-slate-200 rounded text-blue-600">{card.showNumber ? "Show Icon" : "Show Number"}</button></div>
+                                        {!card.showNumber && (
+                                            <div className="space-y-3">
+                                                {(card.libraryIcon || card.uploadedIcon) ? (
+                                                    <div className="space-y-3">
+                                                        <div className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+                                                            <div className="w-12 h-12 border rounded-lg flex items-center justify-center p-1.5 bg-slate-50 overflow-hidden">{card.libraryIcon ? <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(card.libraryIcon, card.iconStrokeWidth || iconStrokeWidth) }} className="w-full h-full text-blue-600" /> : card.uploadedIcon && card.uploadedIcon.startsWith('<') ? <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(card.uploadedIcon, card.iconStrokeWidth || iconStrokeWidth) }} className="w-full h-full text-blue-600" /> : <img src={card.uploadedIcon} className="w-full h-full object-contain" />}</div>
+                                                            <div className="flex flex-col gap-1"><button onClick={() => { setActiveCardIndex(idx); setIsIconPopupOpen(true); }} className="text-[10px] text-blue-500 font-bold uppercase">Change</button><button onClick={() => removeIcon(idx)} className="text-[10px] text-red-500 font-bold uppercase">Remove</button></div>
+                                                        </div>
+                                                        <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm">
+                                                            <label className="text-[10px] text-slate-400 font-black uppercase tracking-tighter" style={{ minWidth: '32px' }}>Scale</label>
+                                                            <input type="range" min="0.5" max="3" step="0.05" value={card.iconScale || 1.25} onChange={(e) => { const nc = [...cards]; nc[idx].iconScale = parseFloat(e.target.value); setCards(nc); }} className="flex-1 h-1.5 accent-blue-600 rounded-lg appearance-none bg-slate-200 cursor-pointer" />
+                                                            <span className="text-[10px] text-slate-500 font-bold w-10 text-right">{(card.iconScale || 1.25).toFixed(1)}×</span>
+                                                        </div>
+                                                        {!(card.uploadedIcon && !card.uploadedIcon.startsWith('<')) && (
+                                                            <div className="flex items-center gap-2 px-1">
+                                                                <label className="text-[10px] text-gray-400 font-bold uppercase" style={{ minWidth: '36px' }}>Stroke</label>
+                                                                <input type="range" min="0.5" max="6" step="0.5" value={card.iconStrokeWidth || 1.5} onChange={(e) => { const nc = [...cards]; nc[idx].iconStrokeWidth = parseFloat(e.target.value); setCards(nc); }} className="flex-1 h-1 accent-blue-500" />
+                                                                <span className="text-[10px] text-gray-500 w-8">{card.iconStrokeWidth || 1.5}</span>
+                                                            </div>
+                                                        )}
+                                                        <div style={{ marginTop: '4px' }}>
+                                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Card Color</span>
+                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                                {((window.THEME_PALETTES || {})[styleMode] || (window.THEME_PALETTES || {}).COURSERA || []).map(_c => (
+                                                                    <button key={_c} onClick={() => { setCards(prev => prev.map(c => c.id === card.id ? { ...c, color: _c } : c)) }} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: card.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                                ))}
+                                                                <button onClick={() => { setCards(prev => prev.map(c => c.id === card.id ? { ...c, color: undefined } : c)) }} style={{ width: 18, height: 18, borderRadius: 4, background: '#f1f5f9', border: '1px solid #cbd5e1', cursor: 'pointer', padding: 0, flexShrink: 0, fontSize: '9px', color: '#64748b' }} title="Reset">↺</button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <div className="flex gap-2">
+                                                        <button onClick={() => { setActiveCardIndex(idx); setIsIconPopupOpen(true); }} className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-2.5 rounded-lg font-bold flex items-center justify-center gap-2 uppercase tracking-wider shadow-sm"><IconLayers /> Library</button>
+                                                        <label className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-2.5 rounded-lg font-bold flex items-center justify-center gap-2 uppercase tracking-wider shadow-sm cursor-pointer"><UploadIcon /> Upload<input type="file" className="hidden" accept="image/*" onChange={(e) => handleFileUpload(idx, e)} /></label>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                        <div className="space-y-1"><label className="text-[10px] text-slate-400 font-bold uppercase">Card Title</label><AutoTextArea value={card.title} onChange={(e) => updateCard(idx, 'title', e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-300 rounded font-semibold focus:border-blue-500 outline-none resize-none bg-white" /></div>
+                                        <div className="space-y-1"><label className="text-[10px] text-slate-400 font-bold uppercase">Description</label><AutoTextArea rows={2} value={card.body} onChange={(e) => updateCard(idx, 'body', e.target.value)} className="w-full px-3 py-2 text-xs border border-gray-300 rounded focus:border-blue-500 outline-none resize-none bg-white" /></div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="p-6 border-t bg-white">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={downloadSVG} className="w-full bg-slate-900 text-white py-3 rounded-xl font-bold uppercase text-[10px] active:scale-95">SVG</button>
+                                <button onClick={handleExportPNG} className="w-full bg-slate-900 text-white py-3 rounded-xl font-bold uppercase text-[10px] active:scale-95">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex-1 bg-slate-200 flex items-center justify-center relative overflow-hidden" ref={containerRef}>
+                        <div className="bg-white shadow-2xl absolute transform-origin-center" style={{ width: `${CANVAS_W}px`, height: `${CANVAS_H}px`, transform: `scale(${previewScale})` }}>
+                            <svg ref={svgRef} width="100%" height="100%" viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} xmlns="http://www.w3.org/2000/svg" className="w-full h-full block">
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .main-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${mainTitleFontPx}px; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                                        .card-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${cardTitleFontPx}px; fill: #f4f4f4; }
+                                        .card-body  { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: ${cardBodyFontPx}px; fill: #f4f4f4; }
+                                        .card-number{ font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${cardNumberFontPx}px; }
+                                    `}</style>
+                                </defs>
+                                <rect width={CANVAS_W} height={CANVAS_H} fill="white" />
+                                <text x={CANVAS_W / 2} y={styleMode === 'CSP' ? TITLE_Y_CSP : TITLE_Y_NORMAL} textAnchor="middle" className="main-title">{mainTitle}</text>
+                                {cards.map((card, idx) => {
+                                    const layout = layoutData[idx];
+                                    const titleLines = wrapTextSVG(card.title, 16);
+                                    const bodyLines = wrapTextSVG(card.body, 22);
+                                    const bodyStartY = TITLE_Y_START + (titleLines.length - 1) * TITLE_DY + GAP_BETWEEN_BLOCKS;
+                                    return (
+                                        <g key={card.id} transform={`translate(${layout.x}, ${layout.y})`}>
+                                            <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx={CARD_RADIUS} ry={CARD_RADIUS} fill={layout.color} />
+                                            <g transform={`translate(${CARD_WIDTH / 2}, ${layout.iconY})`}>
+                                                <circle r={ICON_R_OUTER} fill="white" />
+                                                <circle r={ICON_R_INNER} fill={layout.color} stroke={iconColor} strokeWidth={ICON_STROKE_W} />
+                                                {card.showNumber ? <text dy={Math.round(28 * S)} textAnchor="middle" fill={iconColor} className="card-number">{idx + 1}</text> : (
+                                                    <g transform={`scale(${(card.iconScale || 1.25) * S})`}>
+                                                        {card.libraryIcon ? (
+                                                            <g transform="translate(-12, -12)" dangerouslySetInnerHTML={{ __html: window.processIconSVG(card.libraryIcon, card.iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke={iconColor} style={{ color: iconColor }} />
+                                                        ) : card.uploadedIcon ? (
+                                                            card.uploadedIcon.startsWith('<') ? (
+                                                                <g transform="translate(-12, -12)" dangerouslySetInnerHTML={{ __html: window.processIconSVG(card.uploadedIcon, card.iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke={iconColor} style={{ color: iconColor }} />
+                                                            ) : (
+                                                                <image href={card.uploadedIcon} x="-24" y="-24" width="48" height="48" />
+                                                            )
+                                                        ) : (
+                                                            <g transform="translate(-24, -24) scale(2)">
+                                                                <svg width="24" height="24" fill="none" stroke={iconColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{DEFAULT_SVGS[idx % 5]}</svg>
+                                                            </g>
+                                                        )}
+                                                    </g>
+                                                )}
+                                            </g>
+                                            <text x={CARD_WIDTH / 2} y={TITLE_Y_START} textAnchor="middle" className="card-title">{titleLines.map((line, i) => (<tspan x={CARD_WIDTH / 2} dy={i === 0 ? 0 : TITLE_DY} key={i}>{line}</tspan>))}</text>
+                                            <text x={CARD_WIDTH / 2} y={bodyStartY} textAnchor="middle" className="card-body">{bodyLines.map((line, i) => (<tspan x={CARD_WIDTH / 2} dy={i === 0 ? 0 : BODY_DY} key={i}>{line}</tspan>))}</text>
+                                        </g>
+                                    );
+                                })}
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
+`

@@ -1,0 +1,477 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Process Timeline - CSP Branded (Export Fixed)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .canvas-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .drawing-board {
+            background: white;
+            box-shadow: 0 40px 80px -15px rgba(0, 0, 0, 0.3);
+            transform-origin: center;
+            position: absolute;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const wrapTextSVG = (text, maxChars) => {
+            if (!text) return [];
+            const rawLines = text.split('\n');
+            const finalLines = [];
+
+            rawLines.forEach(rawLine => {
+                const words = rawLine.split(' ');
+                let currentLine = "";
+                words.forEach(word => {
+                    if ((currentLine + " " + word).trim().length <= maxChars) {
+                        currentLine = (currentLine + " " + word).trim();
+                    } else {
+                        if (currentLine) finalLines.push(currentLine);
+                        currentLine = word;
+                    }
+                });
+                if (currentLine) finalLines.push(currentLine);
+            });
+            return finalLines;
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const themes = window.DESIGN_THEMES || {};
+            const defaultTheme = {
+                colors: { primary: '#0056d2', secondary: '#3f8dff', title: '#0055d4', text: '#0f1114' },
+                fontFamily: "'Source Sans Pro', sans-serif",
+                titleSize: "96px",
+                fontUrl: "https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"
+            };
+            const currentTheme = themes[styleMode] || themes.COURSERA || defaultTheme;
+
+            const COLORS = useMemo(() => {
+                const p = currentTheme.colors.primary;
+                const s = currentTheme.colors.secondary || p;
+                return [
+                    { color: p, dark: p },
+                    { color: s, dark: s },
+                    { color: p, dark: p }
+                ];
+            }, [currentTheme]);
+
+            const [data, setData] = useState({
+                mainTitle: "Sequential Tests Limitations",
+                rootNode: "Sequential Tests",
+                nodes: [
+                    { id: 1, title: "Device Bottleneck", body: "Device speed limits testing", color: "#86b7ff", darkColor: "#86b7ff" },
+                    { id: 2, title: "Increased Time", body: "Each test adds execution time", color: "#3f8dff", darkColor: "#3f8dff" },
+                    { id: 3, title: "Pipeline Slowdown", body: "Pipeline slower than manual", color: "#4c86f4", darkColor: "#4c86f4" }
+                ]
+            });
+
+            const [scale, setScale] = useState(1);
+            const containerRef = useRef(null);
+            const svgRef = useRef(null);
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                const nt = themes[mode] || themes.COURSERA || defaultTheme;
+                const p = nt.colors.primary;
+                const s = nt.colors.secondary || p;
+                const palette = [
+                    { color: p, dark: p },
+                    { color: s, dark: s },
+                    { color: p, dark: p }
+                ];
+                setData(prev => ({
+                    ...prev,
+                    nodes: prev.nodes.map((node, idx) => ({
+                        ...node,
+                        color: palette[idx % palette.length].color,
+                        darkColor: palette[idx % palette.length].dark
+                    }))
+                }));
+            };
+
+            const updateNode = (idx, patch) => {
+                setData(prev => ({
+                    ...prev,
+                    nodes: prev.nodes.map((n, i) => i === idx ? { ...n, ...patch } : n)
+                }));
+            };
+
+            useEffect(() => {
+                if (currentTheme.fontUrl) {
+                    const linkId = 'theme-font-link';
+                    let link = document.getElementById(linkId);
+                    if (!link) {
+                        link = document.createElement('link');
+                        link.id = linkId;
+                        link.rel = 'stylesheet';
+                        document.head.appendChild(link);
+                    }
+                    link.href = currentTheme.fontUrl;
+                }
+            }, [styleMode]);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = containerRef.current.offsetWidth - 80;
+                        const h = containerRef.current.offsetHeight - 80;
+                        setScale(Math.max(0.05, Math.min(w / canvasSize.width, h / canvasSize.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                handleResize();
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            const addNode = () => {
+                setData(prev => {
+                    if (prev.nodes.length >= 3) return prev;
+                    const newNode = {
+                        id: Date.now(),
+                        title: "New Process Step",
+                        body: "Click to edit this step description",
+                        color: COLORS[prev.nodes.length].color,
+                        darkColor: COLORS[prev.nodes.length].dark
+                    };
+                    return { ...prev, nodes: [...prev.nodes, newNode] };
+                });
+            };
+
+            const deleteNode = (id) => {
+                setData(prev => prev.nodes.length <= 1 ? prev : { ...prev, nodes: prev.nodes.filter(n => n.id !== id) });
+            };
+
+            const getBoxHeight = (titleLines, bodyLines) => {
+                return 80 + (titleLines * 44) + (bodyLines * 40);
+            };
+
+            const handleExportPNG = () => {
+                const svgEl = svgRef.current.cloneNode(true);
+                if (!svgEl.getAttribute('xmlns')) svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+                const style = document.createElement('style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl || "https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"}');
+                    .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize || '96px'}; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; text-anchor: middle; }
+                    .header-text { font-family: ${currentTheme.fontFamily}; font-size: 40px; font-weight: 600; fill: ${currentTheme.colors.text || '#0f1114'}; text-anchor: middle; }
+                    .body-text { font-family: ${currentTheme.fontFamily}; font-size: 36px; font-weight: 400; fill: #000000; text-anchor: middle; }
+                `;
+                svgEl.prepend(style);
+
+                const serializer = new XMLSerializer();
+                const svgData = serializer.serializeToString(svgEl);
+
+                const canvas = document.createElement("canvas");
+                canvas.width = canvasSize.width;
+                canvas.height = canvasSize.height;
+                const ctx = canvas.getContext("2d");
+
+                const img = new Image();
+                const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(svgBlob);
+
+                img.onload = () => {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    const pngUrl = canvas.toDataURL("image/png");
+                    const a = document.createElement("a");
+                    a.href = pngUrl;
+                    a.download = "process_timeline.png";
+                    a.click();
+
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+            };
+
+            const handleExport = () => {
+                const svg = svgRef.current.cloneNode(true);
+                svg.setAttribute("width", String(canvasSize.width));
+                svg.setAttribute("height", String(canvasSize.height));
+                if (!svg.getAttribute('xmlns')) svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+                const style = document.createElement('style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl || "https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"}');
+                    .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize || '96px'}; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; text-anchor: middle; }
+                    .header-text { font-family: ${currentTheme.fontFamily}; font-size: 40px; font-weight: 600; fill: ${currentTheme.colors.text || '#0f1114'}; text-anchor: middle; }
+                    .body-text { font-family: ${currentTheme.fontFamily}; font-size: 36px; font-weight: 400; fill: #000000; text-anchor: middle; }
+                `;
+                svg.prepend(style);
+
+                const svgData = new XMLSerializer().serializeToString(svg);
+                const blob = new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${svgData}`], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'process_timeline.svg';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            };
+
+            const rootLines = wrapTextSVG(data.rootNode, 18);
+            const rootH = Math.max(140, rootLines.length * 45 + 60);
+            const rootY = 300;
+            const nodeWidth = 420;
+            const nodeGutter = 100;
+
+            return (
+                <div className="flex h-screen w-full">
+                    <aside className="w-[450px] bg-white border-r flex flex-col shadow-2xl z-20 p-8 overflow-y-auto hide-scrollbar">
+                        <div className="mb-4 border-b pb-4">
+                            <h1 className="text-2xl font-bold text-blue-700 uppercase italic mb-4">Editor</h1>
+
+                            <div className="mb-3">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {window.DESIGN_THEMES && (
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                    <div className="flex gap-2">
+                                        {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                            <button key={mode} onClick={() => applyThemePalette(mode)} className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}>
+                                                {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {data.nodes.length < 3 && (
+                            <button onClick={addNode} className="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded text-xs font-bold transition-all shadow-md active:scale-95 mb-6">+ ADD STEP</button>
+                        )}
+
+                        <div className="space-y-6 flex-grow">
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Diagram Title</label>
+                                <input className="w-full p-3 border rounded-lg font-semibold text-sm outline-none focus:ring-2 focus:ring-blue-500" value={data.mainTitle} onChange={e => setData(prev => ({ ...prev, mainTitle: e.target.value }))} />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(currentTheme.colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Parent Node</label>
+                                <textarea className="w-full p-3 border rounded-lg text-sm h-16 resize-none outline-none focus:ring-2 focus:ring-blue-500" value={data.rootNode} onChange={e => setData(prev => ({ ...prev, rootNode: e.target.value }))} />
+                            </div>
+
+                            <div className="space-y-4 pt-4 border-t">
+                                <label className="text-[10px] font-bold text-slate-400 uppercase block">Steps (Max 3)</label>
+                                {data.nodes.map((node, i) => (
+                                    <div key={node.id} className="p-4 border rounded-xl bg-slate-50 shadow-sm space-y-3 relative group">
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Step {i + 1}</span>
+                                            <button onClick={() => deleteNode(node.id)} className="text-red-500 hover:text-red-700 text-[10px] font-bold">DELETE</button>
+                                        </div>
+                                        <input
+                                            className="w-full p-2 border rounded text-xs font-bold bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                                            value={node.title}
+                                            onChange={e => updateNode(i, { title: e.target.value })}
+                                        />
+                                        <textarea
+                                            className="w-full p-2 border rounded text-xs h-16 resize-none bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                                            value={node.body}
+                                            onChange={e => updateNode(i, { body: e.target.value })}
+                                        />
+
+                                        {window.THEME_PALETTES && (
+                                            <div style={{ marginTop: '6px' }}>
+                                                <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                    {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                        <button key={_c} onClick={() => updateNode(i, { color: _c, darkColor: _c })} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: node.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExport} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-5 rounded-2xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest">SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-5 rounded-2xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 canvas-area bg-slate-200" ref={containerRef}>
+                        <div
+                            className="drawing-board"
+                            style={{
+                                width: `${canvasSize.width}px`,
+                                height: `${canvasSize.height}px`,
+                                transform: `scale(${scale})`
+                            }}
+                        >
+                            <svg
+                                ref={svgRef}
+                                id="timeline-svg"
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                width={canvasSize.width}
+                                height={canvasSize.height}
+                                className="bg-white"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl || "https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"}');
+                                        .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize || '96px'}; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; text-anchor: middle; }
+                                        .header-text { font-family: ${currentTheme.fontFamily}; font-size: 40px; font-weight: 600; fill: ${currentTheme.colors.text || '#0f1114'}; text-anchor: middle; }
+                                        .body-text { font-family: ${currentTheme.fontFamily}; font-size: 36px; font-weight: 400; fill: #000000; text-anchor: middle; }
+                                    `}</style>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="#ffffff" />
+
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    <text x="960" y="180" className="font-title">{data.mainTitle}</text>
+
+                                    <g fill="none" stroke={currentTheme.colors.secondary || "#404b61"} strokeWidth="2" strokeDasharray="12 12">
+                                        <path d={`M 960 ${rootY + rootH + 10} V 430`} />
+                                        {data.nodes.length === 3 && (
+                                            <g>
+                                                <path d="M 440 610 V 380 H 1480 V 610" />
+                                                <path d="M 960 430 V 610" />
+                                            </g>
+                                        )}
+                                        {data.nodes.length === 2 && (
+                                            <g>
+                                                <path d="M 700 610 V 380 H 1220 V 610" />
+                                            </g>
+                                        )}
+                                        {data.nodes.length === 1 && (
+                                            <path d="M 960 430 V 610" />
+                                        )}
+                                    </g>
+
+                                    {/* Root Node */}
+                                    <g transform={`translate(753, ${rootY})`}>
+                                        <rect x="-10" y="10" width="414" height={rootH} rx="16" fill={currentTheme.colors.primary} />
+                                        <rect x="0" y="0" width="414" height={rootH} rx="16" fill="#ffffff" stroke={currentTheme.colors.primary} strokeWidth="2" />
+                                        <text x="207" y={(rootH / 2) - ((rootLines.length - 1) * 45 / 2) + 15} className="header-text" style={{ fontSize: '40px' }}>
+                                            {rootLines.map((line, idx) => (
+                                                <tspan x="207" dy={idx === 0 ? 0 : 45} key={idx}>{line}</tspan>
+                                            ))}
+                                        </text>
+                                    </g>
+
+                                    <g transform={`translate(${960 - (data.nodes.length * nodeWidth + (data.nodes.length - 1) * nodeGutter) / 2}, 612)`}>
+                                        {data.nodes.map((node, i) => {
+                                            const titleLines = wrapTextSVG(node.title, 20);
+                                            const bodyLines = wrapTextSVG(node.body, 24);
+                                            const boxH = getBoxHeight(titleLines.length, bodyLines.length);
+                                            const xPos = i * (nodeWidth + nodeGutter);
+
+                                            const totalTextH = (titleLines.length * 44) + (bodyLines.length * 40) + (bodyLines.length > 0 ? 10 : 0);
+                                            const startY = 30 + ((boxH - 30) / 2) - (totalTextH / 2) + 20;
+
+                                            return (
+                                                <g key={node.id} transform={`translate(${xPos}, 0)`}>
+                                                    <rect x="-10" y="10" width={nodeWidth} height={boxH} rx="25" fill={node.darkColor} />
+                                                    <rect x="0" y="0" width={nodeWidth} height={boxH} rx="25" fill="#ffffff" stroke={node.color} strokeWidth="2" />
+                                                    <circle cx="210" cy="0" r="50" fill={node.color} />
+                                                    <circle cx="210" cy="0" r="42" fill="#ffffff" />
+                                                    <text x="210" y="15" textAnchor="middle" style={{ fontSize: '40px', fontWeight: 600, fill: currentTheme.colors.text || '#0f1114', fontFamily: currentTheme.fontFamily }}>{i + 1}</text>
+
+                                                    <text x="210" y={startY}>
+                                                        {titleLines.map((line, j) => (
+                                                            <tspan x="210" dy={j === 0 ? 0 : 44} key={`t-${j}`} className="header-text">{line}</tspan>
+                                                        ))}
+                                                        {bodyLines.map((line, j) => (
+                                                            <tspan x="210" dy={j === 0 ? (titleLines.length > 0 ? 44 + 10 : 0) : 40} key={`b-${j}`} className="body-text">{line}</tspan>
+                                                        ))}
+                                                    </text>
+                                                </g>
+                                            );
+                                        })}
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

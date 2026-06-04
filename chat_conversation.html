@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Conversation Generator - Alignment Option</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+
+<body class="bg-gray-100 overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- AVATAR COMPONENTS ---
+        const Char1_GingerWoman = () => (
+            <g>
+                <path fill="#F7D8BA" d="M96.29 67.86c0 0-2.55 14.57-20.08 25.15-18.69 11.28-8.04 47.11 24.69 47.9 35.55.86 53.62-43.56 33.07-79.83L96.29 67.86z" />
+                <path fill="#FFF" d="M155.33 130.22c-1.83-4.88-7.43-11.29-18.27-12.99l-20.21-3.97-20.21 3.97c-10.84 1.7-16.44 8.11-18.27 12.99l-4.24 19.12h18.55l1.35 1.55 22.5 4.43 23.13-5.98h19.9l-4.24-19.12z" />
+                <path fill="#E0A78F" d="M96.02 117.44l21.91-4.44 20.45 4.38-.45.33c-12.5 8.99-29.32 8.58-41.91-.27z" />
+                <path fill="#E0A78F" d="M105.92 85.02c.13 3.26-2.42 6.01-5.68 6.14-3.26.13-6.01-2.42-6.14-5.68-.13-3.26 2.42-6.01 5.68-6.14 2.27-.09 5.02 2.45 6.14 5.68zM127.52 84.97c.03 3.27 2.71 5.89 5.98 5.85 3.27-.03 5.89-2.71 5.85-5.98-.03-3.27-2.71-5.89-5.98-5.85-3.27.03-5.89 2.71-5.85 5.98z" />
+                <ellipse cx="116.41" cy="70.7" fill="#D46919" rx="20.35" ry="18.99" transform="rotate(-.59 116.41 70.7)" />
+                <path fill="#E0A78F" d="M122.55 96.83s-2.53 2.38-4.86 2.98c-2.33.6-4.62-1.14-4.65-1.16-.03-.02-2.75-2.02-2.75-2.02l-.89 19.48.3.32c4.01 4.22 9.71 4.22 13.66 0l.58-.62-1.39-18.98z" />
+                <path fill="#1E0B02" d="M108.43 94.07s3.4 11.34 9.25 11.17c4.81-.14 6.04-10.76 6.04-10.76l-15.29-.41z" />
+                <path fill="#E0A78F" d="M132.58 73.86c.1 6.4-.77 11.93-1.66 15.87-.87 3.85-3.46 6.57-7.14 8.79l-.67.4c-3.89 2.34-8.96 2.48-12.99.34h0c-4.05-2.16-6.92-5.04-7.85-9.14-1.69-7.46-1.99-15.76-1.99-15.76s-1.53-17.29 15.89-17.25c17.42.05 16.41 16.75 16.41 16.75z" />
+                <path fill="#D46919" d="M103.19 74.02l9.2-.93s-.85-2.38-4.57-1.95c-3.8.43-4.63 2.88-4.63 2.88zM128.51 73.75l-9.22-.73s.8-2.4 4.53-2.05c3.81.36 4.69 2.78 4.69 2.78z" />
+                <path fill="#1E0B02" d="M110.4 79.54c.01.78-.61 1.42-1.39 1.42-.78.01-1.42-.61-1.42-1.39.01-.78.61-1.42 1.39-1.42.75-.01 1.39.61 1.42 1.39zM124.24 79.4c.01.78-.61 1.42-1.4 1.42-.78.01-1.42-.61-1.42-1.4.01-.78.61-1.42 1.4-1.42.77 0 1.41.63 1.42 1.4z" />
+                <path fill="none" stroke="#000" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10" strokeWidth=".66" d="M110.87 88.98s3.94 2.09 10.23-.1" />
+                <path fill="#D46919" d="M132.53 69.92s-25.63 1.23-24.7-13.82c0 0 22.28-6.56 24.7 13.82zM99.86 70.27s8.97-3.86 8.87-13.09c0 0-9.22 1.16-8.87 13.09z" />
+                <g><path stroke="#EF758D" strokeMiterlimit="10" d="M71.68 119.58h89.72M71.68 124.27h89.72M71.68 128.95h89.72M71.68 133.64h89.72M71.68 138.32h89.72M71.68 143h89.72M71.68 147.69h89.72M71.68 152.37h89.72" /></g>
+            </g>
+        );
+
+        const Char2_GlassesGirl = () => (
+            <g>
+                <path fill="#D3445B" d="M226.86 120.89l-2.4 30.66h-19.46c2.03-4.76 4.41-10.49 6.6-16.11 4.93-12.7 14.29-14.4 15.19-14.54 0-.01.02-.01.07-.01zM296.37 151.55h-19.99l-3.19-31.01s.02.01.03.01c.65.08 11.05 1.71 16.42 14.89 2.4 5.9 4.8 11.59 6.73 16.11z" />
+                <path fill="#D3445B" d="M278.4 151.55l-29.45 5.85-26.07-5.85.1-28.97c1.13-.7 2.47-1.25 3.81-1.68 3.21-1.02 6.35-1.31 6.35-1.31l17.48 1.76 17.48-1.76s2.37.22 5.09.95c.01 0 .02.01.03.01 1.7.45 3.54 1.11 5.03 2.03l.15 28.97z" />
+                <path fill="#E8B499" d="M226.86 120.89l20.6-5.41h7.1l18.63 5.07s-9.53 8.93-33.17 16.25c-4.32-4.52-8.64-9.05-13.16-15.91z" />
+                <path fill="#1E0B02" d="M280.68 102.04c-.2-1.63-.07-3.3.34-4.86 2.08-7.97-.3-14.75-4.5-19.83-3.8-4.59-4.75-11.37-4.75-11.37s-2.79-9.19-12.24-15.57c-8.6 0-18.03 6.01-20.82 15.2h0s-1.26 7.28-4.78 11.74c-4.07 5.17-6.58 11.86-4.5 19.83.41 1.57.54 3.24.34 4.86-.14 1.2-.47 2.45-1.16 3.31h61.81c-.72-1.24-1.05-2.49-1.2-3.69z" />
+                <path fill="#E8B499" d="M240.22 84.55c.09 3.34-2.54 6.13-5.88 6.22-3.34.09-6.13-2.54-6.22-5.88-.09-3.34 2.54-6.13 5.88-6.22 3.34.09 6.13 2.72 6.22 6.06zM262.31 84.72c0 3.34 2.71 6.05 6.05 6.05 3.34 0 6.05-2.71 6.05-6.05 0-3.34-2.71-6.05-6.05-6.05-3.34 0-6.05 2.71-6.05 6.05z" />
+                <circle cx="251.09" cy="73.2" r="19" fill="#1E0B02" />
+                <path fill="#E8B499" d="M257.11 96.8s-2.62 2.4-5.01 2.99c-2.39.59-4.71-1.22-4.74-1.24-.03-.02-2.79-2.09-2.79-2.09l-1.12 19.92.31.33c4.06 4.35 9.89 4.42 13.98.15l.6-.63-1.23-19.43z" />
+                <path fill="#1E0B02" d="M242.68 93.83s3.36 11.64 9.35 11.52c4.93-.09 6.3-10.95 6.3-10.95l-15.65.17z" />
+                <path fill="#E8B499" d="M267.6 73.4c.03 6.55-.92 12.2-1.87 16.21-.94 3.93-3.61 6.69-7.39 8.91l-.69.41c-4.01 2.36-9.2 2.44-13.29.21h0c-4.13-2.25-7.02-5.23-7.93-9.44-1.65-7.65-1.87-16.14-1.87-16.14s-1.38-17.71 16.44-17.48c17.41.06 16.19 17.14 16.19 17.14z" />
+                <path fill="none" stroke="#C47268" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10" strokeWidth=".69" d="M249.64 83.1v2.59h1.75" />
+                <path fill="#FFF" d="M245.37 88.09h10.29s-.4 2.68-5.33 2.68c-4.42 0-4.96-2.68-4.96-2.68z" />
+                <path fill="none" stroke="#FFFFFF" strokeMiterlimit="10" strokeWidth=".49" d="M248.74 79.61a6.75 6.75 0 11-13.5 0 6.75 6.75 0 0113.5 0zM265.75 79.61a6.75 6.75 0 11-13.5 0 6.75 6.75 0 0113.5 0z" />
+                <path fill="none" stroke="#FFFFFF" strokeMiterlimit="10" strokeWidth=".49" d="M248.74 79.61s1.93-.71 3.5 0" />
+                <path fill="#1E0B02" d="M232.84 69.38s15.88-3.02 19.16-14.88c0 0-16.9-5.99-19.16 14.88zM267.6 69.38s-15.88-3.02-19.16-14.88c0 0 16.9-5.99 19.16 14.88z" />
+            </g>
+        );
+
+        const Char3_CoolGuy = () => (
+            <g>
+                <path fill="#FFF" d="M442.17 156.01h-109.09c5.03-22.58 18.53-27.09 18.53-27.09l26.02-12.17 9.86-.09h.27l9.87.09 26.02 12.17c20.01 12.17 13.5 16.68 18.53 39.26z" />
+                <path fill="#1E0B02" d="M393.59 51.89s9.08-4.05 12.3 3.6c3.1 7.37-9.21 14.38-9.21 14.38l-3.09-17.98z" />
+                <path fill="#C67D69" d="M376.61 82.42c.1 3.4-2.58 6.24-5.98 6.33-3.4.1-6.24-2.58-6.33-5.98-.1-3.4 2.58-6.24 5.98-6.33 3.39-.1 6.23 2.58 6.33 5.98z" />
+                <circle cx="405.26" cy="82.59" r="6.16" fill="#C67D69" />
+                <path fill="#C67D69" d="M395.76 96.79s-3.47 2.45-6.64 3.06c-3.17.6-6.24-1.23-6.28-1.26-.04-.02-3.7-2.13-3.7-2.13l-1.51 20.28.41.34c5.37 4.43 13.1 4.48 18.53.13l.79-.64-1.6-19.78z" />
+                <path fill="#1E0B02" d="M377.63 94.33s3.45 11.3 11.4 11.18c6.53-.1 7.58-11.18 7.58-11.18h-18.98z" />
+                <path fill="#C67D69" d="M404.49 71.87c.04 6.96-.93 12.98-1.9 17.25-.95 4.18-3.67 7.11-7.53 9.48l-.7.43c-4.08 2.51-9.36 2.59-13.53.22h0c-4.2-2.39-7.15-5.56-8.08-10.04-1.68-8.14-1.91-17.17-1.91-17.17s-2.37-18.84 15.78-18.59c18.15.05 17.87 18.22 17.87 18.22z" />
+                <circle cx="379.84" cy="77.39" r="1.47" fill="#1E0B02" />
+                <circle cx="394.25" cy="77.39" r="1.47" fill="#1E0B02" />
+                <path fill="#FFF" d="M382.43 86.94h9.46s-.45 2.9-4.87 2.9c-4.43 0-4.59-2.9-4.59-2.9z" />
+                <path fill="#1E0B02" d="M371.47 80.95s2.69-20.37 1.37-23.73c0 0-9.14 7.56-1.37 23.73zM403.81 80.79s-3.02-19.46-2.19-25.05c0 0 8.83 7.81 2.19 25.05z" />
+                <path fill="#1E0B02" d="M400.99 54.35l-8.37-1.27-.74-1.45-4.42.67-4.42-.67-.74 1.45-8.37 1.27-1.12 4.48.28 5.16s1.32-5.85 5.93-4.69c1.09.28 2.39.73 3.91 1.04 1.42.31 2.78.45 4.05.47.15 0 .31 0 .46 0 .15 0 .31 0 .46 0 1.28-.02 2.63-.16 4.05-.47 1.52-.31 2.85-.67 3.91-1.04 4.27-1.49 5.85 4.42 5.85 4.42l.36-4.89-1.12-4.48z" />
+                <path fill="#1E0B02" d="M400.82 59.44s-5.44 4.86-12.41 1.13c0 0-17.73 10.93-22.74-.97-4.17-9.92 13.15-23.37 31.02-8.21l4.13 8.05z" />
+                <path fill="#C67D69" d="M377.63 116.75l-5.81 2.67s-.06 9.75 15.73 9.24c16.2-.52 16.1-9.09 16.1-9.09l-6.29-2.99-19.73.17z" />
+            </g>
+        );
+
+        const Char4_BlondeMale = () => (
+            <g>
+                <path fill="#1E0B02" d="M101.84 207.01s7.94-10.75 22.01-3.58c15.43 7.86 7.09 24.81 7.09 24.81l-33.16-6.28 4.06-14.95z" />
+                <path fill="#1E0B02" d="M95.21 228.32s-8.67-17.03 6.63-21.32l2.75 9.13-9.38 12.19z" />
+                <path fill="#E8B499" d="M102.56 236.18c.1 3.4-2.58 6.24-5.98 6.33-3.4.1-6.24-2.58-6.33-5.98-.1-3.4 2.58-6.24 5.98-6.33 3.39-.1 6.23 2.58 6.33 5.98zM125.06 236.36c0 3.4 2.76 6.16 6.16 6.16 3.4 0 6.16-2.76 6.16-6.16 0-3.4-2.76-6.16-6.16-6.16-3.4 0-6.16 2.76-6.16 6.16z" />
+                <path fill="#E8B499" d="M121.71 250.55s-3.47 2.45-6.64 3.06c-3.17.6-6.24-1.23-6.28-1.26-.04-.02-3.7-2.13-3.7-2.13l-1.51 20.28.41.34c5.37 4.43 13.1 4.48 18.53.13l.79-.64-1.6-19.78z" />
+                <path fill="#1E0B02" d="M103.58 248.1s3.45 11.3 11.4 11.18c6.53-.1 7.58-11.18 7.58-11.18h-18.98z" />
+                <path fill="#E8B499" d="M130.45 225.63c.04 6.96-.93 12.98-1.9 17.25-.95 4.18-4.63 7.11-8.48 9.48l-.7.43c-4.08 2.51-7.45 2.59-11.62.22h0c-4.2-2.39-8.11-5.56-9.03-10.04-1.68-8.14-1.91-17.17-1.91-17.17s-1.38-17.71 15.78-18.59c17.64-.88 17.86 18.42 17.86 18.42z" />
+                <path fill="#1E0B02" d="M107.27 231.16c0 .81-.66 1.47-1.47 1.47-.81 0-1.47-.66-1.47-1.47 0-.81.66-1.47 1.47-1.47.81 0 1.47.66 1.47 1.47zM121.67 231.16c0 .81-.66 1.47-1.47 1.47-.81 0-1.47-.66-1.47-1.47 0-.81.66-1.47 1.47-1.47.81 0 1.47.66 1.47 1.47z" />
+                <path fill="#FFF" d="M108.39 240.7h9.46s-.45 2.9-4.87 2.9c-4.42 0-4.59-2.9-4.59-2.9z" />
+                <path fill="#1E0B02" d="M97.42 234.72s.71-23.08.42-23.73c0 0-8.18 7.56-.42 23.73zM129.76 234.55l-1.23-25.05c0 0 7.87 7.82 1.23 25.05z" />
+                <path fill="#EF758D" d="M160.96 313.26H65.56c1.74-7.22 3.53-13.64 5.3-18.64 2.62-7.38 6.39-11.7 9.51-14.16 3.11-2.47 5.57-3.09 5.57-3.09l6.62-2.77 41.88.04 6.14 2.73s9.84 2.48 15.08 17.25c1.77 4.99 3.56 11.41 5.3 18.64z" />
+                <path fill="#E8B499" d="M114.01 265.78l20.44 8.86s-21 18.98-41.88-.04l21.44-8.82z" />
+            </g>
+        );
+
+        const Char5_BrownHairWoman = () => (
+            <g>
+                <path fill="#A74B22" d="M272.03 222.26c-2.53-4.38-5.86-7.11-8.97-8.8-4.02-2.19-8.69-2.84-13.21-2.08h0c-4.51-.76-9.19-.11-13.21 2.08-3.11 1.69-6.44 4.42-8.97 8.8-6.43 11.14-6.29 46.14-6.29 46.14l27.04 1.68v.18l1.42-.09 1.42.09v-.18l27.04-1.68c-.14-.01 0-35.01-6.27-46.14z" />
+                <path fill="#28466D" d="M288.69 291.34c-1.83-4.88-7.43-11.29-18.27-12.99l-20.21-3.97-20.21 3.97c-10.84 1.7-16.44 8.11-18.27 12.99l-4.24 19.12h18.55l1.35 1.55 22.5 4.43 23.13-5.98h19.9l-4.23-19.12z" />
+                <path fill="#E0A78F" d="M229.37 278.56l21.91-4.44 20.45 4.38-.45.33c-12.5 8.99-29.32 8.58-41.91-.27z" />
+                <path fill="#E0A78F" d="M239.28 246.14c.13 3.26-2.42 6.01-5.68 6.14-3.26.13-6.01-2.42-6.14-5.68-.13-3.26 2.42-6.01 5.68-6.14 2.27-.09 5.02 2.45 6.14 5.68zM260.88 246.08c.03 3.27 2.71 5.89 5.98 5.85 3.27-.03 5.89-2.71 5.85-5.98-.03-3.27-2.71-5.89-5.98-5.85-3.27.03-5.89 2.71-5.85 5.98z" />
+                <ellipse cx="249.76" cy="231.81" fill="#A74B22" rx="20.35" ry="18.99" transform="rotate(-.59 249.76 231.81)" />
+                <path fill="#E0A78F" d="M255.91 257.94s-2.53 2.38-4.86 2.98c-2.33.6-4.62-1.14-4.65-1.16-.03-.02-2.75-2.02-2.75-2.02l-.89 19.48.3.32c4.01 4.22 9.71 4.22 13.66 0l.58-.62-1.39-18.98z" />
+                <path fill="#1E0B02" d="M241.78 255.19s3.4 11.34 9.26 11.17c4.81-.14 6.04-10.76 6.04-10.76l-15.3-.41z" />
+                <path fill="#E0A78F" d="M265.93 234.97c.1 6.4-.77 11.94-1.66 15.87-.87 3.85-3.46 6.57-7.14 8.79l-.67.4c-3.89 2.34-8.97 2.48-12.99.34h0c-4.06-2.16-6.92-5.04-7.85-9.14-1.69-7.46-1.99-15.76-1.99-15.76s-1.53-17.29 15.89-17.25c17.42.05 16.41 16.75 16.41 16.75z" />
+                <path fill="#D46919" d="M236.55 235.13l9.2-.93s-.85-2.38-4.57-1.95c-3.8.44-4.63 2.88-4.63 2.88zM261.87 234.87l-9.22-.74s.8-2.4 4.53-2.05c3.81.36 4.69 2.79 4.69 2.79z" />
+                <path fill="#1E0B02" d="M243.76 240.66c.01.78-.62 1.42-1.4 1.42-.78.01-1.42-.62-1.42-1.4.01-.78.62-1.42 1.4-1.42.77-.01 1.41.62 1.42 1.4zM257.59 240.52c.01.78-.62 1.42-1.4 1.42-.78.01-1.42-.62-1.42-1.4.01-.78.62-1.42 1.4-1.42.77-.01 1.41.62 1.42 1.4z" />
+                <path fill="none" stroke="#000" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10" strokeWidth=".66" d="M244.22 250.09s3.94 2.09 10.23-.1" />
+                <path fill="#A74B22" d="M232.31 232.05s4.68-1.86 8.63-2l.74-6.43 1.64 6.57h6.89l1.18-4.64 1.26 4.64 8.23.43.99-4.07.67 4.36 5.34.36s-3.05-14-15.7-15.29c-12.64-1.29-20.79 8.29-19.87 16.07z" />
+            </g>
+        );
+
+        const Char6_BaldMan = () => (
+            <g>
+                <path fill="#E8B499" d="M375.38 237.5c.1 3.4-2.58 6.24-5.98 6.33-3.4.1-6.24-2.58-6.33-5.98-.1-3.4 2.58-6.24 5.98-6.33 3.39-.1 6.23 2.58 6.33 5.98zM397.88 237.68c0 3.4 2.76 6.16 6.16 6.16 3.4 0 6.16-2.76 6.16-6.16 0-3.4-2.76-6.16-6.16-6.16-3.4 0-6.16 2.76-6.16 6.16z" />
+                <path fill="#E8B499" d="M394.54 251.87s-3.47 2.45-6.64 3.06c-3.17.6-6.24-1.23-6.28-1.26-.04-.02-3.7-2.13-3.7-2.13l-1.51 20.28.41.34c5.37 4.43 13.1 4.48 18.53.13l.79-.64-1.6-19.78z" />
+                <path fill="#1E0B02" d="M376.4 249.42s3.45 11.3 11.4 11.18c6.53-.1 7.58-11.18 7.58-11.18h-18.98z" />
+                <path fill="#E8B499" d="M403.76 223.28c.04 6.96-1.42 16.65-2.39 20.92-.95 4.18-4.63 7.11-8.48 9.48l-.7.43c-4.08 2.51-7.45 2.59-11.62.22h0c-4.2-2.39-8.11-5.56-9.03-10.04-1.68-8.14-2.96-12.71-3.42-17.03-.75-7.11-.45-22.4 17.78-22.4 18.15.05 17.86 18.42 17.86 18.42z" />
+                <path fill="#1E0B02" d="M380.09 232.48c0 .81-.66 1.47-1.47 1.47-.81 0-1.47-.66-1.47-1.47 0-.81.66-1.47 1.47-1.47.81 0 1.47.66 1.47 1.47zM394.49 232.48c0 .81-.66 1.47-1.47 1.47-.81 0-1.47-.66-1.47-1.47 0-.81.66-1.47 1.47-1.47.81 0 1.47.66 1.47 1.47z" />
+                <path fill="#D46919" d="M373.15 226.27l9.59-.87s-.86-2.49-4.74-2.08c-3.96.42-4.85 2.95-4.85 2.95zM397.88 226.27l-9.59-.87s.86-2.49 4.74-2.08c3.97.42 4.85 2.95 4.85 2.95z" />
+                <path fill="#FFF" d="M433.78 314.58h-95.4c1.74-7.22 3.53-13.64 5.3-18.64 2.62-7.38 6.39-11.7 9.51-14.16 3.11-2.47 5.57-3.09 5.57-3.09l6.62-2.77 41.88.04 6.14 2.73s9.84 2.48 15.08 17.25c1.77 4.99 3.56 11.41 5.3 18.64z" />
+                <path fill="#E8B499" d="M386.83 267.1l20.44 8.86s-21 18.98-41.88-.04l21.44-8.82z" />
+                <path fill="#A74B22" d="M401.84 236.05s-.32-.17-1.45 1.63-2.04 6.62-2.04 6.62-1.07-2.25-3.88-3.7c-2.57-1.32-7.97-.59-8.89-.45-1.43-.25-4.8-.66-6.97.45-2.81 1.45-3.88 3.7-3.88 3.7s-.91-4.82-2.04-6.62-1.45-1.63-1.45-1.63-.59 9.38 1.93 14.95 10.69 6.92 12.71 7.02c0 0 11.5-1.45 14.02-7.02 1.83-5.38 1.94-14.95 1.94-14.95z" />
+                <path fill="#FFF" d="M381.21 242.03h9.46s-.45 2.9-4.87 2.9c-4.43 0-4.59-2.9-4.59-2.9z" />
+            </g>
+        );
+
+        const Char7_HijabWoman = () => (
+            <g>
+                <circle cx="131.59" cy="392.82" r="6.16" fill="#E8B499" />
+                <path fill="#E8B499" d="M102.93 392.65c.1 3.4-2.58 6.24-5.98 6.33-3.4.1-6.24-2.58-6.33-5.98-.1-3.4 2.58-6.24 5.98-6.33 3.39-.1 6.23 2.58 6.33 5.98z" />
+                <path fill="#EF758D" d="M141.31 459.66H85.79l.1-28.97c1.13-.7 2.47-1.25 3.81-1.68 3.21-1.02 6.35-1.31 6.35-1.31l17.48 1.76 17.48-1.76s2.37.22 5.09.95c.01 0 .02.01.03.01 1.7.45 3.54 1.11 5.03 2.03l.15 28.97z" />
+                <path fill="#E8B499" d="M89.78 429l20.6-5.41h7.1l18.63 5.07s-9.53 8.93-33.17 16.25c-4.32-4.52-8.64-9.05-13.16-15.91z" />
+                <path fill="#E8B499" d="M120.13 405.12s-2.67 2.45-5.1 3.05c-2.43.6-4.8-1.24-4.83-1.26-.03-.02-2.84-2.13-2.84-2.13l-1.14 20.28.32.34c4.13 4.43 10.07 4.5 14.24.15l.61-.64-1.26-19.79z" />
+                <path fill="#EF758D" d="M89.77 429l-2.4 30.66h-19.46c2.03-4.76 4.41-10.49 6.6-16.11 4.93-12.7 14.29-14.4 15.19-14.54 0 0 .02-.01.07-.01zM159.28 459.66h-19.99l-3.19-31.01s.02.01.03.01c.65.08 11.05 1.71 16.42 14.89 2.4 5.9 4.8 11.59 6.73 16.11z" />
+                <path fill="#28466D" d="M113.88 443.65c17.61-.75 29.01-11.69 29.01-11.69-1.17-4.71-6.8-8.37-6.8-8.37s.75-3.06-1.02-5.48c-1.77-2.43.88-6 3.39-16.01 2.51-10.01.44-25.99-5.9-36.99-6.34-10.99-19.07-10.15-19.1-10.14-.03 0-12.76-.85-19.1 10.14-6.34 11-8.41 26.98-5.9 36.99 2.51 10.01 5.16 13.58 3.39 16.01-1.77 2.43-1.03 5.48-1.03 5.48s-5.63 3.66-6.8 8.37c0 0 11.4 10.94 29.01 11.69 0 .04.14.03.42.02.14 0 .28.01.42.02v-.03z" />
+                <ellipse cx="114.01" cy="381.09" fill="#28466D" rx="19.35" ry="19.35" transform="rotate(-76.17 114.01 381.09)" />
+                <path fill="#1E0B02" d="M105.44 402.1s3.42 11.85 9.52 11.73c5.02-.1 6.41-11.14 6.41-11.14l-15.93-.59z" />
+                <path fill="#E8B499" d="M130.81 381.3c.03 6.67-.93 12.42-1.9 16.51-.95 4-3.67 6.81-7.53 9.08l-.7.41c-4.08 2.4-9.36 2.48-13.53.21h0c-4.2-2.29-7.15-5.32-8.07-9.61-1.68-7.79-1.9-16.43-1.9-16.43s-1.41-18.03 16.74-17.79c18.14.23 16.89 17.62 16.89 17.62z" />
+                <path fill="#D46919" d="M100.21 381.15l9.59-.87s-.86-2.49-4.74-2.08c-3.96.42-4.85 2.95-4.85 2.95zM126.58 381.15l-9.59-.87s.86-2.49 4.74-2.08c3.97.42 4.85 2.95 4.85 2.95z" />
+                <path fill="#FFF" d="M108.19 396.25h10.48s-.4 2.73-5.43 2.73c-4.13 0-5.05-2.73-5.05-2.73z" />
+                <path fill="#1E0B02" d="M108.67 387.62s-2.48-2.03-4.66 0" />
+                <path fill="#1E0B02" d="M122.69 387.62s-1.94-2.08-4.54 0" />
+                <path fill="#28466D" d="M130.81 377.2c-1.85-17-13.21-16.5-17.7-15.62-4.48-.88-15.85-1.38-17.7 15.62 0 0 4.2-.8 8.77-3.19 5.57-2.91 12.29-2.91 17.86 0 4.57 2.39 8.77 3.19 8.77 3.19z" />
+            </g>
+        );
+
+        const Char8_CasualMan = () => (
+            <g>
+                <path fill="#4570B4" d="M303.98 463h-109.09c5.03-22.58 18.53-27.09 18.53-27.09l26.02-12.17 9.86-.09h.27l9.87.09 26.02 12.17c20.01 12.18 13.5 16.69 18.52 27.09z" />
+                <path fill="#C67D69" d="M238.41 389.41c.1 3.4-2.58 6.24-5.98 6.33-3.4.1-6.24-2.58-6.33-5.98-.1-3.4 2.58-6.24 5.98-6.33 3.39-.1 6.23 2.58 6.33 5.98z" />
+                <circle cx="267.07" cy="389.59" r="6.16" fill="#C67D69" />
+                <path fill="#C67D69" d="M257.57 403.78s-3.47 2.45-6.64 3.06c-3.17.6-6.24-1.23-6.28-1.26-.04-.02-3.7-2.13-3.7-2.13l-1.51 20.28.41.34c5.37 4.43 13.1 4.48 18.53.13l.79-.64-1.6-19.78z" />
+                <path fill="#1E0B02" d="M239.44 401.33s3.45 11.3 11.4 11.18c6.53-.1 7.58-11.18 7.58-11.18h-18.98z" />
+                <path fill="#C67D69" d="M266.3 378.86c.04 6.96-.93 12.98-1.9 17.25-.95 4.18-3.67 7.11-7.53 9.48l-.7.43c-4.08 2.51-9.36 2.59-13.53.22h0c-4.2-2.39-7.15-5.56-8.08-10.04-1.68-8.14-1.91-17.17-1.91-17.17s-2.37-18.84 15.78-18.59c18.15.05 17.87 18.22 17.87 18.22z" />
+                <circle cx="241.65" cy="384.39" r="1.47" fill="#1E0B02" />
+                <circle cx="256.06" cy="384.39" r="1.47" fill="#1E0B02" />
+                <path fill="#FFF" d="M244.24 393.93h9.46s-.45 2.9-4.87 2.9c-4.43 0-4.59-2.9-4.59-2.9z" />
+                <path fill="#1E0B02" d="M233.27 387.95s2.69-20.37 1.37-23.73c0 0-9.14 7.56-1.37 23.73zM265.61 387.78s-3.02-19.46-2.19-25.05c0 0 8.83 7.82 2.19 25.05z" />
+                <path fill="#1E0B02" d="M262.8 358.43l-8.37-1.65-.74-1.89-4.42.87-4.42-.87-.74 1.89-8.37 1.65-1.12 5.83.28 6.72s1.32-7.62 5.93-6.1c1.09.36 2.39.95 3.91 1.35 1.42.4 2.78.59 4.05.62.15 0 .31 0 .46 0 .15 0 .31 0 .46 0 1.28-.03 2.63-.21 4.05-.62 1.52-.4 2.85-.87 3.91-1.35 4.27-1.94 5.85 5.76 5.85 5.76l.36-6.37-1.12-5.83z" />
+                <path fill="#C67D69" d="M239.44 423.74l-5.81 2.67s-.06 9.75 15.73 9.24c16.2-.52 16.1-9.09 16.1-9.09l-6.29-2.99-19.73.17z" />
+                <path fill="#1E0B02" d="M232.9 369.39c0 2.03-1.64 3.67-3.67 3.67-2.03 0-3.67-1.64-3.67-3.67 0-2.03 1.64-3.67 3.67-3.67 2.03 0 3.67 1.64 3.67 3.67zM232.97 375.77c0 1.71-1.38 3.09-3.09 3.09-1.71 0-3.09-1.38-3.09-3.09 0-1.71 1.38-3.09 3.09-3.09 1.71 0 3.09 1.38 3.09 3.09zM271.87 375.25c0 1.71-1.38 3.09-3.09 3.09-1.71 0-3.09-1.38-3.09-3.09s1.38-3.09 3.09-3.09c1.71 0 3.09 1.38 3.09 3.09zM235.64 364.21c0 2.03-1.64 3.67-3.67 3.67s-3.67-1.64-3.67-3.67c0-2.03 1.64-3.67 3.67-3.67s3.67 1.64 3.67 3.67zM239.31 359.34c0 2.03-1.64 3.67-3.67 3.67s-3.67-1.64-3.67-3.67c0-2.03 1.64-3.67 3.67-3.67s3.67 1.64 3.67 3.67zM244.65 356.5c0 2.03-1.64 3.67-3.67 3.67s-3.67-1.64-3.67-3.67c0-2.03 1.64-3.67 3.67-3.67s3.67 1.64 3.67 3.67zM250.06 355.27c0 2.03-1.64 3.67-3.67 3.67s-3.67-1.64-3.67-3.67c0-2.03 1.64-3.67 3.67-3.67s3.67 1.64 3.67 3.67zM266.14 369.39c0 2.03-1.64 3.67-3.67 3.67-2.03 0-3.67-1.64-3.67-3.67 0-2.03 1.64-3.67 3.67-3.67 2.03 0 3.67 1.64 3.67 3.67zM263.41 364.21c0 2.03-1.64 3.67-3.67 3.67s-3.67-1.64-3.67-3.67c0-2.03 1.64-3.67 3.67-3.67s3.67 1.64 3.67 3.67zM259.74 359.34c0 2.03-1.64 3.67-3.67 3.67s-3.67-1.64-3.67-3.67c0-2.03 1.64-3.67 3.67-3.67s3.67 1.64 3.67 3.67zM254.39 356.5c0 2.03-1.64 3.67-3.67 3.67s-3.67-1.64-3.67-3.67c0-2.03 1.64-3.67 3.67-3.67s3.67 1.64 3.67 3.67zM248.98 355.27c0 2.03-1.64 3.67-3.67 3.67s-3.67-1.64-3.67-3.67c0-2.03 1.64-3.67 3.67-3.67s3.67 1.64 3.67 3.67z" />
+            </g>
+        );
+
+        const Char9_BunHairWoman = () => (
+            <g>
+                <path fill="#D3445B" d="M425.02 452.79c-1.83-4.88-7.43-11.29-18.27-12.99l-20.21-3.97-20.21 3.97c-10.84 1.7-16.44 8.11-18.27 12.99l-4.24 19.12h18.55l1.35 1.55 22.5 4.43 23.13-5.98h19.9l-4.23-19.12z" />
+                <path fill="#966050" d="M365.7 440.01l21.91-4.44 20.45 4.38-.45.33c-12.51 8.99-29.32 8.58-41.91-.27z" />
+                <path fill="#7C483D" d="M375.61 407.59c.13 3.26-2.42 6.01-5.68 6.14-3.26.13-6.01-2.42-6.14-5.68-.13-3.26 2.42-6.01 5.68-6.14 2.27-.09 5.02 2.45 6.14 5.68z" />
+                <path fill="#7C483D" d="M397.2 407.53c.03 3.27 2.71 5.89 5.98 5.85 3.27-.03 5.89-2.71 5.85-5.98-.03-3.27-2.71-5.89-5.98-5.85-3.27.03-5.89 2.71-5.85 5.98z" />
+                <ellipse cx="386.09" cy="393.26" fill="#966050" rx="20.35" ry="18.99" transform="rotate(-.59 386.09 393.26)" />
+                <path fill="#1E0B02" d="M378.11 416.64s3.4 11.34 9.26 11.17c4.81-.14 6.04-10.76 6.04-10.76l-15.3-.41z" />
+                <path fill="#966050" d="M402.26 396.42c.1 6.4-.77 11.94-1.67 15.87-.87 3.85-3.46 6.57-7.14 8.79l-.67.4c-3.89 2.34-8.97 2.48-12.99.34h0c-4.06-2.16-6.92-5.04-7.85-9.14-1.69-7.46-1.99-15.76-1.99-15.76s-1.53-17.29 15.89-17.25c17.42.06 16.42 16.75 16.42 16.75z" />
+                <path fill="none" stroke="#684138" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10" d="M384.8 405.45v2.5h1.74" />
+                <path fill="#1E0B02" d="M380.09 402.11c.01.78-.62 1.42-1.4 1.42-.78.01-1.42-.62-1.42-1.4.01-.78.62-1.42 1.4-1.42.77 0 1.41.63 1.42 1.4zM393.92 401.97c.01.78-.62 1.42-1.4 1.42-.78.01-1.42-.62-1.42-1.4.01-.78.62-1.42 1.4-1.42.77 0 1.41.63 1.42 1.4z" />
+                <path fill="none" stroke="#000" strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10" strokeWidth=".66" d="M380.55 411.54s3.94 2.09 10.23-.1" />
+                <path fill="#1E0B02" d="M402.22 392.49s-25.63 1.23-24.7-13.82c0 0 22.28-6.56 24.7 13.82zM369.54 392.84s8.97-3.86 8.87-13.09c0 0-9.22 1.16-8.87 13.09z" />
+                <circle cx="385.45" cy="364.61" r="11.99" fill="#1E0B02" />
+                <path fill="#1E0B02" d="M384.97 372.22c0 3.72-3.19 6.74-7.11 6.74-3.93 0-7.11-3.02-7.11-6.74 0-3.72 3.19-6.74 7.11-6.74 3.93 0 7.11 3.02 7.11 6.74z" />
+                <circle cx="394.55" cy="373.87" r="6.35" fill="#1E0B02" />
+            </g>
+        );
+
+        const AVATARS = {
+            ginger: <Char1_GingerWoman />,
+            glasses: <Char2_GlassesGirl />,
+            coolguy: <Char3_CoolGuy />,
+            blonde: <Char4_BlondeMale />,
+            brownhair: <Char5_BrownHairWoman />,
+            bald: <Char6_BaldMan />,
+            hijab: <Char7_HijabWoman />,
+            casual: <Char8_CasualMan />,
+            bun: <Char9_BunHairWoman />
+        };
+
+        const AVATAR_KEYS = Object.keys(AVATARS);
+
+        // --- UTILS ---
+        const wrapText = (text, maxChars) => {
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = '';
+            words.forEach(word => {
+                if ((currentLine + word).length <= maxChars) {
+                    currentLine += (currentLine ? ' ' : '') + word;
+                } else {
+                    if (currentLine) lines.push(currentLine);
+                    currentLine = word;
+                }
+            });
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        };
+
+        const ChatConversationGenerator = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+        const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [canvasConfig, setCanvasConfig] = useState({ width: 1920, height: 1080 });
+            const currentTheme = window.DESIGN_THEMES[styleMode] || window.DESIGN_THEMES['COURSERA'];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+            setTitleColorOverride(null);
+            };
+
+            const [p1Avatar, setP1Avatar] = useState('coolguy');
+            const [p2Avatar, setP2Avatar] = useState('ginger');
+            const [data, setData] = useState({
+                mainTitle: "Saying \"I don't know\" with Confidence",
+                pairs: [
+                    { question: "What should I do when I don't know something?", answer: "Say \"I don't know,\" but follow it with a plan.", qAlign: 'left', aAlign: 'right' },
+                    { question: "Can you give me an example?", answer: "We're waiting on X. I'll update by Friday at 3pm.", qAlign: 'left', aAlign: 'right' },
+                ]
+            });
+
+            // --- CONSTANTS ---
+            const CANVAS_W = 1920, CANVAS_H = 1080, BUBBLE_W = 558, BUBBLE_H = 140;
+            const COL1_X = 268, COL2_X = 1093, ROW_GAP = 30, PAIR_GAP = 60;
+
+            const [scale, setScale] = useState(0.5);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = Math.max(100, containerRef.current.offsetWidth - 80);
+                        const h = Math.max(100, containerRef.current.offsetHeight - 80);
+                        // Prevent negative/broken scale flipping
+                        setScale(Math.max(0.1, Math.min(w / canvasConfig.width, h / canvasConfig.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                setTimeout(handleResize, 100);
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasConfig.width, canvasConfig.height]);
+
+            // --- HANDLERS ---
+            const handleAddPair = () => {
+                if (data.pairs.length < 4) {
+                    setData({ ...data, pairs: [...data.pairs, { question: "New Question?", answer: "New Answer here.", qAlign: 'left', aAlign: 'right' }] });
+                }
+            };
+
+            const handleDeletePair = (index) => {
+                if (data.pairs.length > 1) {
+                    setData({ ...data, pairs: data.pairs.filter((_, i) => i !== index) });
+                }
+            };
+
+            const handlePairChange = (index, field, value) => {
+                const newPairs = [...data.pairs];
+                newPairs[index] = { ...newPairs[index], [field]: value };
+                setData({ ...data, pairs: newPairs });
+            };
+
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('chat-svg');
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'chat_conversation.png';
+                    a.click();
+                });
+            };
+            const handleExport = () => {
+                window.downloadEmbeddedSVG(document.getElementById('chat-svg'), 'chat-conversation.svg', currentTheme.fontUrl);
+            };
+
+            const renderAvatarInCanvas = (key) => {
+                let transform = "";
+                switch (key) {
+                    case 'ginger': transform = "translate(-70, -60)"; break;
+                    case 'glasses': transform = "translate(-200, -60)"; break;
+                    case 'coolguy': transform = "translate(-340, -40)"; break;
+                    case 'blonde': transform = "translate(-65, -195)"; break;
+                    case 'brownhair': transform = "translate(-200, -195)"; break;
+                    case 'bald': transform = "translate(-340, -195)"; break;
+                    case 'hijab': transform = "translate(-65, -345)"; break;
+                    case 'casual': transform = "translate(-200, -345)"; break;
+                    case 'bun': transform = "translate(-340, -345)"; break;
+                    default: transform = "translate(0,0)";
+                }
+                return <g transform={transform}>{AVATARS[key]}</g>;
+            }
+
+            const renderChatPair = (pair, index, xOffset, yBase) => {
+                const qY = yBase, aY = yBase + BUBBLE_H + ROW_GAP, fontSize = 30;
+                const qLines = wrapText(pair.question, 35), aLines = wrapText(pair.answer, 35);
+                const qStartY = qY + (BUBBLE_H - (qLines.length * fontSize * 1.2)) / 2 + (fontSize * 0.8);
+                const aStartY = aY + (BUBBLE_H - (aLines.length * fontSize * 1.2)) / 2 + (fontSize * 0.8);
+
+                const qAlign = pair.qAlign || 'left';
+                const aAlign = pair.aAlign || 'right';
+
+                const renderAvatarAndTail = (align, yPos, color, avatarKey) => {
+                    if (align === 'left') {
+                        return (
+                            <g>
+                                <g transform={`translate(${xOffset - 268.35}, ${yPos + (BUBBLE_H / 2) - 374.17})`}>
+                                    <circle cx="177.25" cy="374.17" r="50" fill="#616a7c" />
+                                    <g transform="translate(112, 310)">{renderAvatarInCanvas(avatarKey)}</g>
+                                </g>
+                                <path d={`m ${xOffset + 0.74} ${yPos + BUBBLE_H / 2} -19.18 -19.18 19.18 -19.19`} fill={color} />
+                            </g>
+                        );
+                    } else {
+                        return (
+                            <g>
+                                <g transform={`translate(${xOffset + BUBBLE_W - 825.91}, ${yPos + (BUBBLE_H / 2) - 518.35})`}>
+                                    <circle cx="917.75" cy="518.35" r="50" fill="#616a7c" />
+                                    <g transform="translate(852, 455)">{renderAvatarInCanvas(avatarKey)}</g>
+                                </g>
+                                <path d={`m ${xOffset + BUBBLE_W - 0.74} ${yPos + BUBBLE_H / 2} 19.18 -19.18 -19.18 -19.19`} fill={color} />
+                            </g>
+                        );
+                    }
+                };
+
+                return (
+                    <g key={index}>
+                        <g>
+                            {renderAvatarAndTail(qAlign, qY, currentTheme.colors.primary, p1Avatar)}
+                            <rect x={xOffset} y={qY} width={BUBBLE_W} height={BUBBLE_H} rx="20" ry="20" fill={currentTheme.colors.primary} />
+                            <text x={xOffset + 30} y={qStartY} style={{ fill: currentTheme.colors.boxText || '#fff', fontSize: `${fontSize}px`, fontFamily: currentTheme.fontFamily }}>
+                                {qLines.map((l, i) => <tspan key={i} x={xOffset + 30} dy={i === 0 ? 0 : '1.2em'}>{l}</tspan>)}
+                            </text>
+                        </g>
+                        <g>
+                            {renderAvatarAndTail(aAlign, aY, currentTheme.colors.secondary, p2Avatar)}
+                            <rect x={xOffset} y={aY} width={BUBBLE_W} height={BUBBLE_H} rx="20" ry="20" fill={currentTheme.colors.secondary} />
+                            <text x={xOffset + 30} y={aStartY} style={{ fill: currentTheme.colors.boxText || '#fff', fontSize: `${fontSize}px`, fontFamily: currentTheme.fontFamily }}>
+                                {aLines.map((l, i) => <tspan key={i} x={xOffset + 30} dy={i === 0 ? 0 : '1.2em'}>{l}</tspan>)}
+                            </text>
+                        </g>
+                    </g>
+                );
+            };
+
+            const renderAvatarPreview = (key, setFunc, current) => (
+                <button key={key} onClick={() => setFunc(key)} className={`w-10 h-10 rounded-full border-2 overflow-hidden bg-gray-100 relative ${current === key ? 'border-blue-600 ring-2 ring-blue-100' : 'border-gray-300'}`}>
+                    <svg viewBox="0 0 100 100" className="w-full h-full">
+                        <g transform="translate(-60, -50) scale(0.9)">
+                            {key === 'ginger' && <g transform="translate(-35, -40)">{AVATARS[key]}</g>}
+                            {key === 'glasses' && <g transform="translate(-165, -40)">{AVATARS[key]}</g>}
+                            {key === 'coolguy' && <g transform="translate(-305, -30)">{AVATARS[key]}</g>}
+                            {key === 'blonde' && <g transform="translate(-30, -170)">{AVATARS[key]}</g>}
+                            {key === 'brownhair' && <g transform="translate(-165, -170)">{AVATARS[key]}</g>}
+                            {key === 'bald' && <g transform="translate(-305, -170)">{AVATARS[key]}</g>}
+                            {key === 'hijab' && <g transform="translate(-30, -320)">{AVATARS[key]}</g>}
+                            {key === 'casual' && <g transform="translate(-165, -320)">{AVATARS[key]}</g>}
+                            {key === 'bun' && <g transform="translate(-305, -320)">{AVATARS[key]}</g>}
+                        </g>
+                    </svg>
+                </button>
+            );
+
+            return (
+                <div className="flex h-screen overflow-hidden">
+                    <aside className="w-[450px] bg-white border-r flex flex-col p-6 shadow-xl z-20 overflow-y-auto">
+                        <h1 className="text-2xl font-bold mb-6 text-blue-900 italic tracking-tighter">CHAT CONVERSATION</h1>
+                        {/* Style Palette Selection */}
+                        <div className="mt-4 mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                            <div className="flex gap-2">
+                                {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                    <button
+                                        key={mode}
+                                        onClick={() => applyThemePalette(mode)}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                            {/* Canvas Size Selection */}
+                            <div className="mt-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasConfig.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasConfig.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+
+                        {/* Avatars */}
+                        <div className="mb-6 p-4 bg-slate-50 rounded-lg border">
+                            <label className="text-xs font-bold text-gray-400 uppercase block mb-2">Person 1 Profile</label>
+                            <div className="flex gap-2 flex-wrap mb-4">{AVATAR_KEYS.map(k => renderAvatarPreview(k, setP1Avatar, p1Avatar))}</div>
+                            <label className="text-xs font-bold text-gray-400 uppercase block mb-2">Person 2 Profile</label>
+                            <div className="flex gap-2 flex-wrap">{AVATAR_KEYS.map(k => renderAvatarPreview(k, setP2Avatar, p2Avatar))}</div>
+                        </div>
+
+                        <div className="mb-6">
+                            <label className="text-xs font-bold text-gray-400 uppercase">Main Title</label>
+                            <input type="text" value={data.mainTitle} onChange={(e) => setData({ ...data, mainTitle: e.target.value })} className="w-full p-2 border rounded mt-1 font-semibold text-blue-800" />
+                <div style={{marginTop:'6px'}}>
+                  <label style={{fontSize:'10px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Title Color</label>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:'6px'}}>
+                    {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v,i,a)=>a.indexOf(v)===i).map(c=>(
+                      <button key={c} onClick={()=>setTitleColorOverride(c)} style={{width:20,height:20,borderRadius:'50%',background:c,border:titleColorOverride===c?'2px solid #334155':'2px solid transparent',cursor:'pointer',padding:0,boxShadow:'0 1px 3px rgba(0,0,0,.12)'}} title={c} />
+                    ))}
+                  </div>
+                </div>
+                        </div>
+
+                        <div className="flex justify-between items-center mb-4">
+                            <span className="text-xs font-bold text-gray-400 uppercase">Pairs ({data.pairs.length}/4)</span>
+                            {/* ADD BUTTON LIMIT */}
+                            {data.pairs.length < 4 && (
+                                <button onClick={handleAddPair} className="bg-blue-100 text-blue-600 px-3 py-1 rounded-full text-sm font-bold hover:bg-blue-200">+ Add Pair</button>
+                            )}
+                        </div>
+
+                        {data.pairs.map((pair, i) => (
+                            <div key={i} className="mb-4 p-4 bg-gray-50 border rounded relative group">
+                                <div className="flex justify-between items-center mb-2">
+                                    <label className="text-[10px] uppercase font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded">Pair {i + 1}</label>
+                                    {/* DELETE BUTTON LIMIT - MOVED OUTSIDE OF RELATIVE FLOW */}
+                                    {data.pairs.length > 1 && (
+                                        <button onClick={() => handleDeletePair(i)} className="text-red-500 hover:text-red-700 font-bold text-[10px]">Delete</button>
+                                    )}
+                                </div>
+
+                                <div className="mb-3">
+                                    <div className="flex justify-between items-center mb-1">
+                                        <label className="text-[10px] uppercase font-bold text-gray-400">Question</label>
+                                        <div className="flex bg-white border rounded overflow-hidden">
+                                            <button onClick={() => handlePairChange(i, 'qAlign', 'left')} className={`px-2 py-0.5 text-[9px] font-bold ${(!pair.qAlign || pair.qAlign === 'left') ? 'bg-blue-500 text-white' : 'text-gray-400 hover:bg-gray-50'}`}>Left</button>
+                                            <button onClick={() => handlePairChange(i, 'qAlign', 'right')} className={`px-2 py-0.5 text-[9px] font-bold ${pair.qAlign === 'right' ? 'bg-blue-500 text-white' : 'text-gray-400 hover:bg-gray-50'}`}>Right</button>
+                                        </div>
+                                    </div>
+                                    <textarea value={pair.question} onChange={(e) => handlePairChange(i, 'question', e.target.value)} className="w-full p-2 border rounded text-sm h-16 resize-none" />
+                                </div>
+
+                                <div>
+                                    <div className="flex justify-between items-center mb-1">
+                                        <label className="text-[10px] uppercase font-bold text-gray-400">Answer</label>
+                                        <div className="flex bg-white border rounded overflow-hidden">
+                                            <button onClick={() => handlePairChange(i, 'aAlign', 'left')} className={`px-2 py-0.5 text-[9px] font-bold ${pair.aAlign === 'left' ? 'bg-blue-500 text-white' : 'text-gray-400 hover:bg-gray-50'}`}>Left</button>
+                                            <button onClick={() => handlePairChange(i, 'aAlign', 'right')} className={`px-2 py-0.5 text-[9px] font-bold ${(!pair.aAlign || pair.aAlign === 'right') ? 'bg-blue-500 text-white' : 'text-gray-400 hover:bg-gray-50'}`}>Right</button>
+                                        </div>
+                                    </div>
+                                    <textarea value={pair.answer} onChange={(e) => handlePairChange(i, 'answer', e.target.value)} className="w-full p-2 border rounded text-sm h-16 resize-none" />
+
+                                <div style={{marginTop:'6px'}}>
+                                  <span style={{fontSize:'9px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Color</span>
+                                  <div style={{display:'flex',flexWrap:'wrap',gap:'4px'}}>
+                                    {(window.THEME_PALETTES[styleMode]||window.THEME_PALETTES.COURSERA).map(_c=>(
+                                      <button key={_c} onClick={()=>{setData(prev=>({...prev,pairs:prev.pairs.map(p=>p.id===pair.id?{...p,color:_c}:p)}))}} style={{width:18,height:18,borderRadius:'50%',background:_c,border:pair.color===_c?'2px solid #1e293b':'2px solid transparent',cursor:'pointer',padding:0,flexShrink:0,boxShadow:'0 1px 3px rgba(0,0,0,.15)'}} title={_c} />
+                                    ))}
+                                  </div>
+                                </div>
+                                </div>
+                            </div>
+                        ))}
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExport} className="mt-auto bg-slate-800 text-white py-3 rounded-lg font-bold hover:bg-slate-900 text-[10px] uppercase tracking-widest">SVG</button>
+                            <button onClick={handleExportPNG} className="mt-auto bg-slate-800 text-white py-3 rounded-lg font-bold hover:bg-slate-900 bg-slate-800 hover:bg-slate-900 text-[10px] uppercase tracking-widest text-white">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 bg-slate-200 p-8 flex items-center justify-center relative overflow-hidden" ref={containerRef}>
+                        <div className="bg-white shadow-2xl relative overflow-hidden origin-center" style={{ width: `${canvasConfig.width}px`, height: `${canvasConfig.height}px`, transform: `scale(${scale})` }}>
+                            <svg id="chat-svg" viewBox={`0 0 ${canvasConfig.width} ${canvasConfig.height}`} width={canvasConfig.width} height={canvasConfig.height} xmlns="http://www.w3.org/2000/svg" className="w-full h-full bg-white">
+                                <defs>
+                                    <style>
+                                        {`@import url('${currentTheme.fontUrl}');`}
+                                        {`.font-ssp { font-family: 'Source Sans Pro', sans-serif; }`}
+                                    </style>
+                                </defs>
+                                <rect width="100%" height="100%" fill="white" />
+                                <g transform={canvasConfig.width === 1024 ? "translate(0, 72) scale(0.533333333333)" : undefined}>
+                                <text x="960" y="150" textAnchor="middle" style={{ fontSize: currentTheme.titleSize, fontWeight: '700', fill: (titleColorOverride || currentTheme.colors.title), fontFamily: currentTheme.titleFontFamily || currentTheme.fontFamily, textTransform: styleMode === 'UMGC' ? 'uppercase' : 'none' }}>{data.mainTitle}</text>
+                                {data.pairs.map((pair, i) => {
+                                    const useTwoCols = data.pairs.length > 2;
+                                    const pairsInCol = useTwoCols ? Math.ceil(data.pairs.length / 2) : data.pairs.length;
+                                    const blockH = pairsInCol * (BUBBLE_H * 2 + ROW_GAP) + (pairsInCol - 1) * PAIR_GAP;
+                                    const dy = (CANVAS_H - blockH) / 2 + 50;
+                                    let x, y;
+                                    if (useTwoCols) {
+                                        const col = i < Math.ceil(data.pairs.length / 2) ? 0 : 1;
+                                        const idx = col === 0 ? i : i - Math.ceil(data.pairs.length / 2);
+                                        x = col === 0 ? COL1_X : COL2_X;
+                                        y = dy + idx * (BUBBLE_H * 2 + ROW_GAP + PAIR_GAP);
+                                    } else {
+                                        x = (CANVAS_W - BUBBLE_W) / 2;
+                                        y = dy + i * (BUBBLE_H * 2 + ROW_GAP + PAIR_GAP);
+                                    }
+                                    return renderChatPair(pair, i, x, y);
+                                })}
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ChatConversationGenerator />);
+    </script>
+</body>
+
+</html>

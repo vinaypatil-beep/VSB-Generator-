@@ -1,0 +1,445 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unified Testing Solution - Fixed Design</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="h-screen overflow-hidden">
+    <div id="root" class="h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // ── NEW: Canvas size presets ──
+        const CANVAS_SIZES = {
+            '1920x1080': { width: 1920, height: 1080, label: '1920×1080' },
+            '1024x720': { width: 1024, height: 720, label: '1024×720' },
+        };
+
+        const App = () => {
+            // ── NEW: canvas size state ──
+            const [canvasSizeKey, setCanvasSizeKey] = useState('1920x1080');
+            const canvas = CANVAS_SIZES[canvasSizeKey];
+            const CANVAS_W = canvas.width;
+            const CANVAS_H = canvas.height;
+            const S = CANVAS_W / 1920;
+            const CONTENT_OFFSET_Y = (CANVAS_H - 1080 * S) / 2;
+
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            const themes = window.DESIGN_THEMES || {
+                COURSERA: { name: 'Coursera', colors: { primary: '#0056d2', secondary: '#3f8dff', title: '#0055d4' }, fontFamily: 'sans-serif', fontUrl: '' },
+                CSP: { name: 'CSP', colors: { primary: '#003055', secondary: '#1A496D', title: '#000000' }, fontFamily: 'sans-serif', fontUrl: '' },
+                UMGC: { name: 'UMGC', colors: { primary: '#008484', secondary: '#DA1A32', title: '#008484' }, fontFamily: 'Source Sans Pro', fontUrl: '' }
+            };
+            const currentTheme = themes[styleMode] || themes.COURSERA;
+
+            const applyThemePalette = (mode) => {
+                const newTheme = themes[mode] || themes.COURSERA;
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                setCards(prevCards => prevCards.map((card, idx) => ({
+                    ...card,
+                    color: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                })));
+            };
+
+            const [mainTitle, setMainTitle] = useState("Unified Testing Solution");
+
+            const Y_TITLE = 160;
+            const Y_ARROW_BASE_TARGET = 420;
+            const Y_CARD_TOP = 445;
+
+            const PATH_ORIGINAL_BASE_Y = 512;
+            const ARROW_Y_OFFSET = Y_ARROW_BASE_TARGET - PATH_ORIGINAL_BASE_Y;
+
+            const COLOR_BG_SHAPE = "#b9d7fc";
+            const COLOR_SIDE_CARD = "#003584";
+            const COLOR_CENTER_CARD = "#0056d2";
+
+            const CARD_WIDTH = 340;
+            const CARD_GAP = 30;
+            const BG_PADDING = 25;
+
+            const Y_HEADER_OFFSET = 50;
+            const Y_BODY_OFFSET = 140;
+
+            const [cards, setCards] = useState([
+                { id: 1, title: "Cross-Browser Compatibility", description: "Functions seamlessly on various web browsers.", color: COLOR_SIDE_CARD },
+                { id: 2, title: "Theme Support", description: "Maintains functionality across different themes.", color: COLOR_CENTER_CARD },
+                { id: 3, title: "Screen Size Adaptability", description: "Adapts effectively to different screen sizes.", color: COLOR_SIDE_CARD }
+            ]);
+
+            const [cardHeight, setCardHeight] = useState(240);
+            const [bgHeight, setBgHeight] = useState(280);
+            const [viewBoxHeight, setViewBoxHeight] = useState(900);
+            const [viewBoxWidth, setViewBoxWidth] = useState(1920);
+
+            const wrapText = (text, limit) => {
+                if (!text) return [];
+                const words = text.split(' ');
+                let lines = [];
+                let currentLine = words[0];
+                for (let i = 1; i < words.length; i++) {
+                    if (currentLine.length + 1 + words[i].length <= limit) currentLine += ' ' + words[i];
+                    else { lines.push(currentLine); currentLine = words[i]; }
+                }
+                lines.push(currentLine);
+                return lines;
+            };
+
+            const addCard = () => {
+                if (cards.length >= 4) return;
+                const newId = cards.length > 0 ? Math.max(...cards.map(c => c.id)) + 1 : 1;
+                const newCard = {
+                    id: newId, title: "New Feature", description: "Description of the new feature.",
+                    color: cards.length % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary
+                };
+                const updatedCards = [...cards, newCard].map((card, idx) => ({
+                    ...card,
+                    color: idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary
+                }));
+                setCards(updatedCards);
+            };
+
+            const removeCard = () => {
+                if (cards.length > 1) {
+                    const filtered = cards.slice(0, -1);
+                    const updatedCards = filtered.map((card, idx) => ({
+                        ...card,
+                        color: idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary
+                    }));
+                    setCards(updatedCards);
+                }
+            };
+
+            const handleCardUpdate = (index, field, value) => {
+                const newCards = [...cards];
+                newCards[index][field] = value;
+                setCards(newCards);
+            };
+
+            const buildExportStyle = () => {
+                const headerSize = (styleMode === 'CSP' || styleMode === 'CMU') ? '40px' : '32px';
+                const bodySize = (styleMode === 'CSP' || styleMode === 'CMU') ? '40px' : '24px';
+                const titleSize = styleMode === 'CMU' ? '90px' : styleMode === 'CSP' ? '40px' : '96px';
+                return `
+                    @import url('${currentTheme.fontUrl}');
+                    .cls-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 600; font-size: ${titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                    .cls-header { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${headerSize}; fill: #fff; text-anchor: middle; }
+                    .cls-body { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: ${bodySize}; fill: #fff; text-anchor: middle; }
+                `;
+            };
+
+            const handleExportPNG = () => {
+                const target = svgRef.current;
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                target.prepend(styleEl);
+
+                html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas2 => {
+                    target.removeChild(styleEl);
+                    const url = canvas2.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `unified_testing_${CANVAS_W}x${CANVAS_H}.png`;
+                    a.click();
+                });
+            };
+            const downloadSVG = () => {
+                const svgClone = svgRef.current.cloneNode(true);
+                const style = document.createElement('style');
+                style.textContent = buildExportStyle();
+                svgClone.prepend(style);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svgClone);
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `unified_testing_solution_${CANVAS_W}x${CANVAS_H}.svg`;
+                link.click();
+            };
+
+            useEffect(() => {
+                let maxContentBottom = 0;
+                const headerLH = (styleMode === 'CSP' || styleMode === 'CMU') ? 48 : 40;
+                const bodyLH = (styleMode === 'CSP' || styleMode === 'CMU') ? 48 : 32;
+                const headWrap = (styleMode === 'CSP' || styleMode === 'CMU') ? 14 : 18;
+                const bodyWrap = (styleMode === 'CSP' || styleMode === 'CMU') ? 16 : 26;
+
+                cards.forEach(card => {
+                    const titleLines = wrapText(card.title, headWrap).length;
+                    const descLines = wrapText(card.description, bodyWrap).length;
+                    const headerOverflow = Math.max(0, (titleLines - 2) * headerLH);
+                    const bodyY = Y_CARD_TOP + Y_BODY_OFFSET + headerOverflow;
+                    const bodyH = descLines * bodyLH;
+                    const contentBottom = bodyY + bodyH + 40;
+                    const requiredHeight = contentBottom - Y_CARD_TOP;
+                    if (requiredHeight > maxContentBottom) maxContentBottom = requiredHeight;
+                });
+
+                const finalCardHeight = Math.max(240, maxContentBottom);
+                setCardHeight(finalCardHeight);
+                setBgHeight(finalCardHeight + (Y_CARD_TOP - Y_ARROW_BASE_TARGET) + BG_PADDING);
+
+                const minHeight = 900;
+                const dynamicHeight = Y_ARROW_BASE_TARGET + finalCardHeight + 100;
+                setViewBoxHeight(Math.max(minHeight, dynamicHeight));
+
+                const totalContentWidth = (cards.length * CARD_WIDTH) + ((Math.max(0, cards.length - 1)) * CARD_GAP);
+                const minWidth = 1920;
+                const paddingX = 200;
+                setViewBoxWidth(Math.max(minWidth, totalContentWidth + paddingX));
+            }, [cards, styleMode]);
+
+            const svgRef = useRef(null);
+
+            // Note: this generator's content is authored in a dynamic design space (viewBoxWidth × viewBoxHeight).
+            // For the canvas-size toggle, we keep that internal design space intact and scale it as a unit
+            // to fit the chosen canvas (1920×1080 or 1024×720).
+            const designW = viewBoxWidth;
+            const designH = viewBoxHeight;
+            const fitScale = Math.min(CANVAS_W / designW, CANVAS_H / designH);
+            const fitOffsetX = (CANVAS_W - designW * fitScale) / 2;
+            const fitOffsetY = (CANVAS_H - designH * fitScale) / 2;
+
+            const totalCardsWidth = (cards.length * CARD_WIDTH) + ((Math.max(0, cards.length - 1)) * CARD_GAP);
+            const startX = (viewBoxWidth - totalCardsWidth) / 2;
+            const bgX = startX - BG_PADDING;
+            const bgWidth = totalCardsWidth + (BG_PADDING * 2);
+            const arrowCenterX = viewBoxWidth / 2;
+            const arrowOffsetX = arrowCenterX - 960;
+
+            return (
+                <div className="flex h-full font-sans text-slate-800">
+                    <div className="w-[400px] bg-white border-r border-slate-200 flex flex-col z-10 shadow-xl shrink-0">
+                        <div className="p-6 border-b border-slate-100">
+                            <h1 className="text-xl font-bold text-slate-900">Unified Generator</h1>
+
+                            {/* ── NEW: Canvas Size Toggle ── */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(CANVAS_SIZES).map(key => (
+                                        <button
+                                            key={key}
+                                            onClick={() => setCanvasSizeKey(key)}
+                                            className={`flex-1 py-1.5 px-2 rounded text-[10px] font-extrabold uppercase transition-all border-2 ${canvasSizeKey === key ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {CANVAS_SIZES[key].label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(themes).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {themes[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="flex gap-2 mt-4">
+                                <button onClick={addCard} disabled={cards.length >= 4} className="flex-1 bg-blue-600 text-white py-2 rounded text-sm font-bold hover:bg-blue-700 disabled:bg-gray-300 transition shadow-sm">+ Add Card</button>
+                                <button onClick={removeCard} disabled={cards.length <= 1} className="flex-1 bg-red-100 text-red-600 py-2 rounded text-sm font-bold hover:bg-red-200 disabled:bg-gray-100 disabled:text-gray-400 transition shadow-sm">- Remove</button>
+                            </div>
+                            <p className="text-xs text-center mt-2 text-slate-400">Max 4 Cards</p>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                            <div>
+                                <label className="block text-xs font-bold text-blue-600 uppercase mb-2">Main Title</label>
+                                <textarea value={mainTitle} onChange={(e) => setMainTitle(e.target.value)} className="w-full p-2 border rounded text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none" rows="2" />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {cards.map((card, i) => (
+                                <div key={card.id} className="space-y-3 bg-slate-50 p-4 rounded border border-slate-200 shadow-sm">
+                                    <div className="flex justify-between items-center border-b pb-2 mb-2">
+                                        <h3 className="text-xs font-bold text-slate-700 uppercase">Card {i + 1}</h3>
+                                        <input type="color" value={card.color} onChange={(e) => handleCardUpdate(i, 'color', e.target.value)} className="w-6 h-6 rounded cursor-pointer border-none" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] text-slate-500 uppercase mb-1">Header</label>
+                                        <input value={card.title} onChange={(e) => handleCardUpdate(i, 'title', e.target.value)} className="w-full p-2 border rounded text-sm font-semibold" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] text-slate-500 uppercase mb-1">Description</label>
+                                        <textarea value={card.description} onChange={(e) => handleCardUpdate(i, 'description', e.target.value)} className="w-full p-2 border rounded text-sm" rows="3" />
+
+                                        <div style={{ marginTop: '6px' }}>
+                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                {((window.THEME_PALETTES || {})[styleMode] || (window.THEME_PALETTES || {}).COURSERA || []).map(_c => (
+                                                    <button key={_c} onClick={() => { setCards(prev => prev.map(c => c.id === card.id ? { ...c, color: _c } : c)) }} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: card.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="p-4 border-t bg-slate-50">
+                            <div className="grid grid-cols-2 gap-4 mt-8">
+                                <button onClick={downloadSVG} className="py-3 bg-slate-900 text-white rounded-lg font-bold hover:bg-black transition-colors shadow-lg text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className="py-3 bg-slate-900 text-white rounded-lg font-bold hover:bg-black transition-colors shadow-lg text-[10px] uppercase tracking-widest">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 bg-slate-200 p-8 overflow-hidden relative flex flex-col">
+                        <div className="w-full h-full flex justify-center items-center bg-slate-200 shadow-inner overflow-auto">
+                            {/* ── MODIFIED: preview frame uses current canvas size ── */}
+                            <div className="h-full max-h-full bg-white shadow-2xl rounded-sm shrink-0" style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}>
+                                <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} className="h-full w-auto block" preserveAspectRatio="xMidYMid meet">
+                                    <defs>
+                                        <style>{`
+                                            @import url('${currentTheme.fontUrl}');
+                                            .cls-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 600; font-size: ${styleMode === 'CMU' ? '90px' : styleMode === 'CSP' ? '40px' : '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                                            .cls-header { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${(styleMode === 'CSP' || styleMode === 'CMU') ? '40px' : '32px'}; fill: #fff; text-anchor: middle; }
+                                            .cls-body { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: ${(styleMode === 'CSP' || styleMode === 'CMU') ? '40px' : '24px'}; fill: #fff; text-anchor: middle; }
+                                            .cls-bg-shape { fill: ${styleMode === 'UMGC' ? '#e0f2f2' : COLOR_BG_SHAPE}; }
+                                            g, rect, text, path { transition: all 0.4s ease-in-out; }
+                                        `}</style>
+                                    </defs>
+
+                                    {/* Full-canvas background */}
+                                    <rect width={CANVAS_W} height={CANVAS_H} fill="#fff" />
+
+                                    {/* ── Entire dynamic design space scaled uniformly to fit the chosen canvas ── */}
+                                    <g transform={`translate(${fitOffsetX}, ${fitOffsetY}) scale(${fitScale})`}>
+                                        <text x={designW / 2} y={Y_TITLE} textAnchor="middle" className="cls-title">{mainTitle}</text>
+
+                                        <g id="BackgroundShape">
+                                            <g transform={`translate(${arrowOffsetX}, ${ARROW_Y_OFFSET})`}>
+                                                <path
+                                                    className="cls-bg-shape"
+                                                    d={`M 792.14 512.05 C 841.16 512.05 880.38 487.13 880.38 438.15 L 841.85 443.17 L 960 325.17 L 1077.85 443.17 L 1040.61 438.15 C 1040.61 487.13 1079.83 512.05 1128.85 512.05 Z`}
+                                                />
+                                                <rect x="790" y="511" width="340" height="10" className="cls-bg-shape" />
+                                            </g>
+
+                                            <rect
+                                                x={bgX}
+                                                y={Y_ARROW_BASE_TARGET}
+                                                width={bgWidth}
+                                                height={bgHeight}
+                                                rx="20"
+                                                className="cls-bg-shape"
+                                            />
+                                        </g>
+
+                                        {cards.map((card, i) => {
+                                            const xPos = startX + (i * (CARD_WIDTH + CARD_GAP));
+                                            const headerLH = (styleMode === 'CSP' || styleMode === 'CMU') ? 48 : 40;
+                                            const bodyLH = (styleMode === 'CSP' || styleMode === 'CMU') ? 48 : 32;
+                                            const headWrap = (styleMode === 'CSP' || styleMode === 'CMU') ? 14 : 18;
+                                            const bodyWrap = (styleMode === 'CSP' || styleMode === 'CMU') ? 16 : 26;
+
+                                            const titleLines = wrapText(card.title, headWrap);
+                                            const descLines = wrapText(card.description, bodyWrap);
+
+                                            const headerOverflow = Math.max(0, (titleLines.length - 2) * headerLH);
+                                            const headerY = Y_HEADER_OFFSET + 10;
+                                            const bodyY = Y_BODY_OFFSET + headerOverflow;
+
+                                            return (
+                                                <g key={card.id}>
+                                                    <rect
+                                                        x={xPos}
+                                                        y={Y_CARD_TOP}
+                                                        width={CARD_WIDTH}
+                                                        height={cardHeight}
+                                                        rx="15"
+                                                        fill={card.color}
+                                                    />
+                                                    <g transform={`translate(${xPos + (CARD_WIDTH / 2)}, ${Y_CARD_TOP})`}>
+                                                        <text textAnchor="middle" className="cls-header" y={headerY}>
+                                                            {titleLines.map((line, idx) => (
+                                                                <tspan x="0" dy={idx === 0 ? 0 : headerLH} key={idx}>{line}</tspan>
+                                                            ))}
+                                                        </text>
+                                                        <text textAnchor="middle" className="cls-body" y={bodyY}>
+                                                            {descLines.map((line, idx) => (
+                                                                <tspan x="0" dy={idx === 0 ? 0 : bodyLH} key={idx}>{line}</tspan>
+                                                            ))}
+                                                        </text>
+                                                    </g>
+                                                </g>
+                                            );
+                                        })}
+                                    </g>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

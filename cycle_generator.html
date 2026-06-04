@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Cycle Diagram Generator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"
+        rel="stylesheet">
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <style>
+        :root {
+            --primary-bg: #f3f4f6;
+            --panel-bg: #ffffff;
+            --brand-blue: #0056D2;
+            --text-black: #1f1f1f;
+        }
+
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: var(--primary-bg);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            color: var(--text-black);
+            overflow: hidden;
+        }
+
+        /* --- CONTROLS PANEL --- */
+        .controls-panel {
+            width: 400px;
+            background: var(--panel-bg);
+            padding: 30px;
+            overflow-y: auto;
+            border-right: 1px solid #e5e7eb;
+            box-shadow: 4px 0 15px rgba(0, 0, 0, 0.03);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 20;
+            flex-shrink: 0;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--brand-blue);
+            font-weight: 700;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #334155;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        input,
+        textarea {
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-family: 'Source Sans Pro', sans-serif;
+            font-size: 15px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--brand-blue);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        /* Item List */
+        .item-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .item-row {
+            background: #f8fafc;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .color-picker {
+            width: 40px;
+            height: 40px;
+            padding: 2px;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+            flex-shrink: 0;
+            border-radius: 4px;
+        }
+
+        .text-input {
+            flex-grow: 1;
+        }
+
+        button.download-btn {
+            background-color: var(--brand-blue);
+            color: white;
+            font-weight: 700;
+            font-size: 10px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            border: none;
+            margin-top: auto;
+            padding: 16px;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0, 86, 210, 0.25);
+            transition: transform 0.1s;
+        }
+
+        button.download-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* --- PREVIEW AREA --- */
+        .preview-panel {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 30px 30px;
+            padding: 40px;
+            overflow: auto;
+        }
+
+        svg {
+            filter: drop-shadow(0 20px 50px rgba(0, 0, 0, 0.1));
+            background: white;
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+
+        .theme-btn {
+            flex: 1;
+            padding: 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 800;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s;
+        }
+    </style>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <div class="controls-panel">
+        <h2 id="panelTitle">Cycle Settings</h2>
+
+        <div class="control-group">
+            <label style="font-size: 10px; color: #94a3b8;">Canvas Size</label>
+            <div style="display:flex; gap:5px;">
+                <button class="theme-btn" id="btn1920" style="background:#4f46e5; color:white; border:2px solid #4f46e5;" onclick="setCanvasSize(1920, 1080)">1920 x 1080</button>
+                <button class="theme-btn" id="btn1024" style="background:white; color:#64748b; border:2px solid #e2e8f0;" onclick="setCanvasSize(1024, 720)">1024 x 720</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label style="font-size: 10px; color: #94a3b8;">Style Palette</label>
+            <div style="display:flex; gap:5px;" id="themeButtons">
+                <!-- Theme Buttons Injected via JS -->
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label style="font-size: 10px; color: #94a3b8;">Main Title</label>
+            <textarea id="mainTitle" oninput="renderDiagram()">Cycle of Effective Coaching</textarea>
+            <label style="font-size: 10px; color: #94a3b8; margin-top: 6px; display:block;">Title Color</label>
+            <div id="titleColorSwatches" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
+        </div>
+
+        <div class="control-group">
+            <label style="font-size: 10px; color: #94a3b8;">Items (Clockwise from Top)</label>
+            <div id="itemsContainer" class="item-list"></div>
+        </div>
+
+        <div class="control-group" style="margin-top: 20px;">
+            <label style="font-size: 10px; color: #94a3b8;">Cycle Size</label>
+            <input type="range" id="cycleSize" min="200" max="400" value="280" oninput="renderDiagram()">
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto;">
+            <button class="download-btn" id="svgBtn" onclick="downloadSVG()">SVG</button>
+            <button class="download-btn" id="pngBtn" style="background:#334155;" onclick="downloadPNG()">PNG</button>
+        </div>
+    </div>
+
+    <div class="preview-panel">
+        <svg id="cycleSvg" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+
+    <script>
+        // --- CONFIG ---
+        const CANVAS_W = 1920;
+        const CANVAS_H = 1080;
+        const CENTER_X = CANVAS_W / 2;
+        const CENTER_Y = CANVAS_H / 2 + 50;
+
+        let itemsData = [
+            { text: "Structure Coaching", color: "#4285F4" },
+            { text: "Intentional Approach", color: "#194799" },
+            { text: "Human Connection", color: "#4285F4" },
+            { text: "Problem-Solving Space", color: "#2962bf" },
+            { text: "Confidence Building", color: "#194799" },
+            { text: "Clarity Enhancement", color: "#0d2b5e" }
+        ];
+
+        let currentThemeMode = 'COURSERA';
+        let titleColorOverride = null;
+        let canvasSize = { width: 1920, height: 1080 };
+
+        function setCanvasSize(w, h) {
+            canvasSize = { width: w, height: h };
+            document.getElementById('btn1920').style.cssText = w === 1920 ? 'background:#4f46e5; color:white; border:2px solid #4f46e5;' : 'background:white; color:#64748b; border:2px solid #e2e8f0;';
+            document.getElementById('btn1024').style.cssText = w === 1024 ? 'background:#4f46e5; color:white; border:2px solid #4f46e5;' : 'background:white; color:#64748b; border:2px solid #e2e8f0;';
+            renderDiagram();
+        }
+
+        function renderTitleColorSwatches() {
+            const container = document.getElementById('titleColorSwatches');
+            if (!container) return;
+            container.innerHTML = '';
+            const colors = window.DESIGN_THEMES[currentThemeMode].colors;
+            const unique = [...new Set(Object.values(colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)))];
+            unique.forEach(c => {
+                const btn = document.createElement('button');
+                btn.style.cssText = `width:20px;height:20px;border-radius:50%;background:${c};border:${titleColorOverride===c?'2px solid #334155':'2px solid transparent'};cursor:pointer;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.12)`;
+                btn.title = c;
+                btn.onclick = () => { titleColorOverride = c; renderTitleColorSwatches(); renderDiagram(); };
+                container.appendChild(btn);
+            });
+        }
+
+        function updateThemeButtons() {
+            const container = document.getElementById('themeButtons');
+            container.innerHTML = '';
+            Object.keys(window.DESIGN_THEMES).forEach(mode => {
+                const btn = document.createElement('button');
+                btn.className = 'theme-btn';
+                btn.textContent = window.DESIGN_THEMES[mode].name.split(' ')[0];
+
+                if (mode === currentThemeMode) {
+                    btn.style.backgroundColor = '#4f46e5'; // indigo-600
+                    btn.style.color = 'white';
+                    btn.style.border = '2px solid #4f46e5';
+                } else {
+                    btn.style.backgroundColor = 'white';
+                    btn.style.color = '#64748b'; // slate-500
+                    btn.style.border = '2px solid #e2e8f0';
+                }
+
+                btn.onclick = () => {
+                    currentThemeMode = mode;
+                    titleColorOverride = null;
+                    const theme = window.DESIGN_THEMES[mode];
+
+                    // Update buttons
+                    document.getElementById('panelTitle').style.color = theme.colors.primary;
+                    document.getElementById('svgBtn').style.backgroundColor = theme.colors.primary;
+
+                    // Reset item colors dynamically per pattern
+                    itemsData.forEach((item, idx) => {
+                        item.color = idx % 2 === 0 ? theme.colors.primary : theme.colors.secondary;
+                    });
+
+                    updateThemeButtons();
+                    renderTitleColorSwatches();
+                    initInputs();
+                    renderDiagram();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // --- RENDER LOGIC ---
+        function renderDiagram() {
+            const svg = document.getElementById('cycleSvg');
+            svg.setAttribute('width', canvasSize.width);
+            svg.setAttribute('height', canvasSize.height);
+            svg.setAttribute('viewBox', `0 0 ${canvasSize.width} ${canvasSize.height}`);
+            svg.innerHTML = '';
+            
+            const contentScale = Math.min(canvasSize.width / 1920, canvasSize.height / 1080);
+            const contentTranslateX = (canvasSize.width - 1920 * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - 1080 * contentScale) / 2;
+
+            const theme = window.DESIGN_THEMES[currentThemeMode];
+            const mainTitle = document.getElementById('mainTitle').value;
+            const outerRadius = parseInt(document.getElementById('cycleSize').value);
+            const innerRadius = outerRadius * 0.55; // Thickness ratio
+            const count = itemsData.length;
+
+            // Definition Injection for dynamic fonts
+            const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+            const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+            style.textContent = `
+                @import url('${theme.fontUrl}');
+                .svg-text { font-family: ${theme.fontFamily}; }
+            `;
+            defs.appendChild(style);
+            svg.appendChild(defs);
+
+            // 1. Background
+            const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            bg.setAttribute("width", "100%");
+            bg.setAttribute("height", "100%");
+            bg.setAttribute("fill", "white");
+            svg.appendChild(bg);
+
+            const mainGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            mainGroup.setAttribute("transform", `translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`);
+
+            // 2. Main Title
+            const titleEl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            titleEl.setAttribute("x", CENTER_X);
+            titleEl.setAttribute("y", 150);
+            titleEl.setAttribute("text-anchor", "middle");
+            titleEl.setAttribute("class", "svg-text");
+            titleEl.setAttribute("font-weight", "600");
+            titleEl.setAttribute("font-size", theme.titleSize);
+            titleEl.setAttribute("fill", titleColorOverride || theme.colors.title);
+            titleEl.textContent = mainTitle;
+            mainGroup.appendChild(titleEl);
+
+            // 3. Draw Segments
+            const anglePerSeg = (2 * Math.PI) / count;
+            const startOffset = -Math.PI / 2; // Start at 12 o'clock
+            const gap = 0.08; // Gap in radians
+
+            itemsData.forEach((item, i) => {
+                const startAngle = startOffset + (i * anglePerSeg) + (gap / 2);
+                const endAngle = startOffset + ((i + 1) * anglePerSeg) - (gap / 2);
+
+                const pathData = createChevronArc(CENTER_X, CENTER_Y, innerRadius, outerRadius, startAngle, endAngle);
+
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                path.setAttribute("d", pathData);
+                path.setAttribute("fill", item.color);
+                path.setAttribute("stroke", "white");
+                path.setAttribute("stroke-width", "4");
+                path.setAttribute("stroke-linejoin", "round");
+                mainGroup.appendChild(path);
+
+                drawLabel(mainGroup, item, i, count, outerRadius, startAngle, endAngle, theme);
+            });
+
+            svg.appendChild(mainGroup);
+        }
+
+        // --- GEOMETRY HELPERS ---
+        function getPoint(cx, cy, r, angle) {
+            return {
+                x: cx + r * Math.cos(angle),
+                y: cy + r * Math.sin(angle)
+            };
+        }
+
+        function createChevronArc(cx, cy, rInner, rOuter, startAngle, endAngle) {
+            const midR = (rInner + rOuter) / 2;
+            const arrowDepth = 0.15;
+            const p1 = getPoint(cx, cy, rOuter, startAngle);
+            const p2 = getPoint(cx, cy, midR, startAngle + arrowDepth);
+            const p3 = getPoint(cx, cy, rInner, startAngle);
+
+            const p4 = getPoint(cx, cy, rInner, endAngle);
+            const p5 = getPoint(cx, cy, midR, endAngle + arrowDepth);
+            const p6 = getPoint(cx, cy, rOuter, endAngle);
+
+            const largeArcFlag = (endAngle - startAngle) > Math.PI ? 1 : 0;
+
+            return `
+            M ${p1.x} ${p1.y}
+            A ${rOuter} ${rOuter} 0 ${largeArcFlag} 1 ${p6.x} ${p6.y}
+            L ${p5.x} ${p5.y}
+            L ${p4.x} ${p4.y}
+            A ${rInner} ${rInner} 0 ${largeArcFlag} 0 ${p3.x} ${p3.y}
+            L ${p2.x} ${p2.y}
+            Z
+        `;
+        }
+
+        function drawLabel(svg, item, index, count, outerRadius, startAngle, endAngle, theme) {
+            const midAngle = (startAngle + endAngle) / 2;
+            const startP = getPoint(CENTER_X, CENTER_Y, outerRadius + 20, midAngle);
+            const lineLen = 100;
+            const endP = getPoint(CENTER_X, CENTER_Y, outerRadius + lineLen, midAngle);
+
+            const deg = (midAngle * 180 / Math.PI + 360) % 360;
+
+            let textAnchor = "middle";
+            let textX = endP.x;
+            let textY = endP.y;
+            let dotX = endP.x;
+            let dotY = endP.y;
+
+            const tolerance = 20;
+            const isTop = Math.abs(deg - 270) < tolerance;
+            const isBottom = Math.abs(deg - 90) < tolerance;
+            const isRight = (deg > 270 || deg < 90);
+
+            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", startP.x);
+            line.setAttribute("y1", startP.y);
+            line.setAttribute("x2", endP.x);
+            line.setAttribute("y2", endP.y);
+            line.setAttribute("stroke", "#64748b");
+            line.setAttribute("stroke-width", "2");
+            g.appendChild(line);
+
+            const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            dot.setAttribute("cx", dotX);
+            dot.setAttribute("cy", dotY);
+            dot.setAttribute("r", "8");
+            dot.setAttribute("fill", item.color);
+            dot.setAttribute("stroke", "white");
+            dot.setAttribute("stroke-width", "2");
+            g.appendChild(dot);
+
+            const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            text.setAttribute("class", "svg-text");
+            text.setAttribute("font-weight", "600");
+            text.setAttribute("font-size", theme.labelSize);
+            text.setAttribute("fill", theme.colors.text);
+            text.textContent = item.text;
+
+            if (isTop) {
+                text.setAttribute("text-anchor", "middle");
+                text.setAttribute("x", textX);
+                text.setAttribute("y", textY - 20);
+            } else if (isBottom) {
+                text.setAttribute("text-anchor", "middle");
+                text.setAttribute("x", textX);
+                text.setAttribute("y", textY + 40);
+            } else if (isRight) {
+                text.setAttribute("text-anchor", "start");
+                text.setAttribute("x", textX + 20);
+                text.setAttribute("y", textY + 10);
+            } else {
+                text.setAttribute("text-anchor", "end");
+                text.setAttribute("x", textX - 20);
+                text.setAttribute("y", textY + 10);
+            }
+
+            g.appendChild(text);
+            svg.appendChild(g);
+        }
+
+        // --- INPUT MANAGEMENT ---
+        function initInputs() {
+            const container = document.getElementById('itemsContainer');
+            container.innerHTML = '';
+
+            itemsData.forEach((item, index) => {
+                const row = document.createElement('div');
+                row.className = 'item-row';
+
+                row.innerHTML = `
+                <input type="color" class="color-picker" value="${item.color}" oninput="updateItem(${index}, 'color', this.value)">
+                <input type="text" class="text-input" value="${item.text}" oninput="updateItem(${index}, 'text', this.value)">
+                <button onclick="removeItem(${index})" style="padding:5px 10px; color:red; border:1px solid #fee2e2; background:#fff; cursor:pointer; border-radius:4px;">Ã—</button>
+            `;
+                container.appendChild(row);
+            });
+
+            const addBtn = document.createElement('button');
+            addBtn.innerText = "+ Add Item";
+            addBtn.style.cssText = "margin-top:10px; padding:10px; width:100%; background:#e0e7ff; color:#3730a3; border:none; border-radius:6px; cursor:pointer; font-weight:600;";
+            addBtn.onclick = addItem;
+            container.appendChild(addBtn);
+        }
+
+        function updateItem(index, field, value) {
+            itemsData[index][field] = value;
+            renderDiagram();
+        }
+
+        function addItem() {
+            const theme = window.DESIGN_THEMES[currentThemeMode];
+            itemsData.push({ 
+                text: "New Step", 
+                color: itemsData.length % 2 === 0 ? theme.colors.primary : theme.colors.secondary 
+            });
+            initInputs();
+            renderDiagram();
+        }
+
+        function removeItem(index) {
+            if (itemsData.length > 2) {
+                const theme = window.DESIGN_THEMES[currentThemeMode];
+                itemsData.splice(index, 1);
+                // Re-alternate colors
+                itemsData = itemsData.map((item, idx) => ({
+                    ...item,
+                    color: idx % 2 === 0 ? theme.colors.primary : theme.colors.secondary
+                }));
+                initInputs();
+                renderDiagram();
+            } else {
+                alert("Minimum 2 items required");
+            }
+        }
+
+        function downloadSVG() {
+            const svg = document.getElementById('cycleSvg');
+            let svgData = new XMLSerializer().serializeToString(svg);
+
+            if (!svgData.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                svgData = svgData.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+            }
+
+            const blob = new Blob([`<?xml version="1.0" standalone="no"?>\n` + svgData], { type: "image/svg+xml;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "cycle-generator.svg";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function downloadPNG() {
+            const target = document.getElementById('cycleSvg');
+            html2canvas(target, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff'
+            }).then(canvas => {
+                const url = canvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'cycle-generator.png';
+                a.click();
+            });
+        }
+
+        // Init
+        setTimeout(() => {
+            // Apply initial theme state silently
+            const theme = window.DESIGN_THEMES[currentThemeMode];
+            itemsData.forEach((item, idx) => {
+                item.color = idx % 2 === 0 ? theme.colors.primary : theme.colors.secondary;
+            });
+            updateThemeButtons();
+            renderTitleColorSwatches();
+            initInputs();
+            renderDiagram();
+        }, 100);
+
+    </script>
+</body>
+
+</html>

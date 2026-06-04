@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Converging Radial Triangles Generator (Standalone)</title>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet" />
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+
+<body class="bg-gray-50 h-screen overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // --- ICONS (UI) ---
+        const IconSettings = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>;
+        const IconDownload = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>;
+        const IconType = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>;
+        const IconList = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>;
+
+        // --- SVG COMPONENT ---
+        const ConvergingTrianglesSVG = ({ data, currentTheme, titleColorOverride, canvasSize, contentScale, contentTranslateX, contentTranslateY }) => {
+            // Theme Colors mapping
+            const COLOR_PALETTE = {
+                primaryBlue: currentTheme.colors.secondary,
+                darkBlue: currentTheme.colors.primary,
+                midBlue: currentTheme.colors.primary,
+                deepBlue: currentTheme.colors.secondary,
+                diamondFill: currentTheme.name === 'Coursera' ? '#86b7ff' : currentTheme.colors.accent,
+                diamondStroke: currentTheme.colors.primary
+            };
+
+            const PATHS = {
+                topLeft: "M329.09,482.44l228.42,58.35-58.35-228.42-170.06,170.06",
+                bottomLeft: "M329.09,687.52l228.42-58.35-58.35,228.42-170.06-170.06",
+                topRight: "M704.22,312.38l-58.35,228.42,228.42-58.35-170.06-170.06",
+                bottomRight: "M704.22,857.58l-58.35-228.42,228.42,58.35-170.06,170.06",
+                diamond: "M557.5,540.8l-67.73-17.3-60.65,60.65,61.98,61.98,66.4-16.96-16.96,66.4,61.98,61.98,60.65-60.65-17.3-67.73,67.73,17.3,62.32-62.32-60.99-60.99-69.06,17.64,17.64-69.06-60.99-60.99-62.32,62.32,17.3,67.73Z",
+                bullet1: "M968.6,245.44v45.59l37.73-23.3-37.73-22.29",
+                bullet2: "M968.6,434.07v45.59l37.73-23.3-37.73-22.29Z",
+                bullet3: "M968.6,622.71v45.59l37.73-23.3-37.73-22.29",
+                bullet4: "M968.6,811.34v45.59l37.73-23.3-37.73-22.29"
+            };
+
+            const LIST_X = 1030;
+            const LIST_Y_COORDS = [245, 434, 622, 811];
+
+            return (
+                <svg id="infographic-svg" viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`} className="w-full h-full" xmlns="http://www.w3.org/2000/svg" xmlnsXlink="http://www.w3.org/1999/xlink" style={{ fontFamily: currentTheme.fontFamily }}>
+                    <defs>
+                        <style>{`
+                            @import url('${currentTheme.fontUrl}');
+                            text, foreignObject div { font-family: ${currentTheme.fontFamily}; }
+                        `}</style>
+                    </defs>
+
+                    <rect width={canvasSize.width} height={canvasSize.height} fill="white" />
+                    <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+
+                    <text x={1920 / 2} y={130} textAnchor="middle" style={{ fontSize: currentTheme.titleSize, fontWeight: 600, fill: (titleColorOverride || currentTheme.colors.title) }}>{data.title}</text>
+
+                    <g>
+                        <path d={PATHS.topLeft} fill={COLOR_PALETTE.primaryBlue} fillRule="evenodd" />
+                        <path d={PATHS.bottomLeft} fill={COLOR_PALETTE.darkBlue} fillRule="evenodd" />
+                        <path d={PATHS.topRight} fill={COLOR_PALETTE.midBlue} fillRule="evenodd" />
+                        <path d={PATHS.bottomRight} fill={COLOR_PALETTE.deepBlue} fillRule="evenodd" />
+                        <path d={PATHS.diamond} fill={COLOR_PALETTE.diamondFill} stroke={COLOR_PALETTE.diamondStroke} strokeMiterlimit="10" fillRule="evenodd" />
+                    </g>
+
+                    {data.items.map((item, index) => {
+                        let bulletPath = PATHS[`bullet${index + 1}`];
+                        let bulletColor;
+                        switch (index) {
+                            case 0: bulletColor = COLOR_PALETTE.primaryBlue; break;
+                            case 1: bulletColor = COLOR_PALETTE.midBlue; break;
+                            case 2: bulletColor = COLOR_PALETTE.deepBlue; break;
+                            case 3: bulletColor = COLOR_PALETTE.darkBlue; break;
+                            default: bulletColor = COLOR_PALETTE.primaryBlue;
+                        }
+                        const yPos = LIST_Y_COORDS[index];
+
+                        return (
+                            <g key={index}>
+                                <path d={bulletPath} fill={bulletColor} fillRule="evenodd" />
+                                <text x={LIST_X} y={yPos + 40}>
+                                    <tspan style={{ fontSize: currentTheme.labelSize, fontWeight: 600, fill: currentTheme.colors.text }}>{item.title}</tspan>
+                                    {item.desc.split('\n').map((line, lIdx) => (
+                                        <tspan key={lIdx} x={LIST_X} dy={lIdx === 0 ? "45" : "40"} style={{ fontSize: '36px', fontWeight: 400, fill: currentTheme.colors.text, opacity: 0.8 }}>
+                                            {line}
+                                        </tspan>
+                                    ))}
+                                </text>
+                            </g>
+                        );
+                    })}
+                    </g>
+                </svg>
+            );
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const contentScale = Math.min(canvasSize.width / 1920, canvasSize.height / 1080);
+            const contentTranslateX = (canvasSize.width - 1920 * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - 1080 * contentScale) / 2;
+        const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const [data, setData] = useState({
+                title: "Netflix's Innovation Culture",
+                items: [
+                    { title: "Employee Empowerment", desc: "Employees are given the freedom\nto make decisions and take risks." },
+                    { title: "Risk-Taking Encouragement", desc: "Teams are encouraged to experiment\nwith new ideas, even if they fail." },
+                    { title: "Clarity of Purpose", desc: "There is a clear understanding of the\ncompany's goals and objectives." },
+                    { title: "Trust in Execution", desc: "Confidence in employees' ability to\ncarry out tasks effectively." },
+                ]
+            });
+
+            const handleExportPNG = () => {
+                html2canvas(document.getElementById('infographic-svg'), { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url; a.download = 'converging_radial_triangles.png'; a.click();
+                });
+            };
+
+            const handleExport = () => {
+                window.downloadEmbeddedSVG(document.getElementById('infographic-svg'), 'converging_radial_triangles.svg', currentTheme.fontUrl);
+            };
+
+            return (
+                <div className="flex h-screen bg-gray-50 font-sans">
+                    {/* LEFT SIDEBAR - CONTROLLERS */}
+                    <aside className="w-[400px] bg-white border-r border-gray-200 flex flex-col z-20 shadow-xl overflow-hidden h-full">
+                        <div className="p-6 border-b border-gray-100 bg-gray-50 flex-none">
+                            <div className="flex justify-between items-center mb-4">
+                                <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded" style={{ backgroundColor: currentTheme.colors.primary }}></div>
+                                    Radial Triangles
+                                </h1>
+                            </div>
+                            {/* Canvas Size Selection */}
+                            <div className="mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette */}
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button key={mode} onClick={() => { setStyleMode(mode); setTitleColorOverride(null); }} className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}>
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-2 text-sm font-bold text-gray-400 uppercase tracking-wider"><IconType /> Text Content</div>
+                                <div><label className="block text-sm font-semibold text-gray-700 mb-1">Main Header</label>
+                                    <input value={data.title} onChange={(e) => setData({ ...data, title: e.target.value })} className="w-full p-3 border border-gray-200 rounded-lg bg-gray-50 focus:bg-white focus:ring-2 focus:ring-[#0055d4] outline-none transition-all font-semibold text-gray-800" />
+
+                <div style={{marginTop:'6px'}}>
+                  <label style={{fontSize:'10px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Title Color</label>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:'6px'}}>
+                    {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v,i,a)=>a.indexOf(v)===i).map(c=>(
+                      <button key={c} onClick={()=>setTitleColorOverride(c)} style={{width:20,height:20,borderRadius:'50%',background:c,border:titleColorOverride===c?'2px solid #334155':'2px solid transparent',cursor:'pointer',padding:0,boxShadow:'0 1px 3px rgba(0,0,0,.12)'}} title={c} />
+                    ))}
+                  </div>
+                </div>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-2 text-sm font-bold text-gray-400 uppercase tracking-wider"><IconList /> Points</div>
+                                {data.items.map((item, idx) => (
+                                    <div key={idx} className="p-4 rounded-xl border border-gray-100 bg-gray-50 hover:border-blue-200 transition-colors group">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-0.5 rounded">POINT {idx + 1}</span>
+                                        </div>
+                                        <input value={item.title} onChange={(e) => { const newItems = [...data.items]; newItems[idx].title = e.target.value; setData({ ...data, items: newItems }); }} className="w-full p-2 border border-gray-200 rounded mb-2 text-sm font-bold focus:ring-1 focus:ring-blue-500 outline-none" placeholder="Title" />
+                                        <textarea value={item.desc} onChange={(e) => { const newItems = [...data.items]; newItems[idx].desc = e.target.value; setData({ ...data, items: newItems }); }} className="w-full p-2 border border-gray-200 rounded text-sm text-gray-600 focus:ring-1 focus:ring-blue-500 outline-none resize-none h-24" placeholder="Description" />
+
+                                <div style={{marginTop:'6px'}}>
+                                  <span style={{fontSize:'9px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Color</span>
+                                  <div style={{display:'flex',flexWrap:'wrap',gap:'4px'}}>
+                                    {(window.THEME_PALETTES[styleMode]||window.THEME_PALETTES.COURSERA).map(_c=>(
+                                      <button key={_c} onClick={()=>{setData(prev=>{const ni=[...prev.items];ni[idx].color=_c;return{...prev,items:ni};})}} style={{width:18,height:18,borderRadius:'50%',background:_c,border:item.color===_c?'2px solid #1e293b':'2px solid transparent',cursor:'pointer',padding:0,flexShrink:0,boxShadow:'0 1px 3px rgba(0,0,0,.15)'}} title={_c} />
+                                    ))}
+                                  </div>
+                                </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="p-6 border-t border-gray-200 bg-gray-50 flex-none">
+                            <div className="grid grid-cols-2 gap-4 mt-8">
+                                <button onClick={handleExport} className="py-4 bg-[#0c275d] hover:bg-slate-900 text-white rounded-xl font-bold text-lg shadow-lg active:scale-95 text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className="py-4 bg-[#0c275d] hover:bg-slate-900 text-white rounded-xl font-bold text-lg shadow-lg active:scale-95 text-[10px] uppercase tracking-widest">PNG</button>
+                            </div>
+                        </div>
+                    </aside>
+
+                    {/* RIGHT SIDE - PREVIEW AREA */}
+                    <main className="flex-1 bg-slate-100 flex flex-col relative overflow-hidden h-full">
+                        <div className="flex-1 overflow-auto flex items-center justify-center p-12 bg-slate-100">
+                            <div className="bg-white shadow-2xl relative shrink-0 ring-1 ring-black/5" style={{ width: '100%', maxWidth: '1400px', aspectRatio: `${canvasSize.width} / ${canvasSize.height}` }}>
+                                <ConvergingTrianglesSVG data={data} currentTheme={currentTheme} titleColorOverride={titleColorOverride} canvasSize={canvasSize} contentScale={contentScale} contentTranslateX={contentTranslateX} contentTranslateY={contentTranslateY} />
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
+

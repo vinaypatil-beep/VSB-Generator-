@@ -1,0 +1,384 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vertical Security Funnel - Final Corrected Version</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        textarea {
+            resize: none;
+            overflow: hidden;
+        }
+
+        .callout-wrapper {
+            display: inline-flex;
+            align-items: center;
+            position: relative;
+        }
+
+        .responsive-text-box {
+            background: white;
+            padding: 10px 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            white-space: nowrap;
+            font-weight: 700;
+            font-size: 28px;
+            color: #0f1114;
+            z-index: 1;
+        }
+
+        .external-accent-icon {
+            width: 12px;
+            height: 35px;
+            border-radius: 0 4px 4px 0;
+            margin-left: -5px;
+            z-index: 2;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="h-screen overflow-hidden">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // ── NEW: Canvas size presets ──
+        const CANVAS_SIZES = {
+            '1920x1080': { width: 1920, height: 1080, label: '1920×1080' },
+            '1024x720': { width: 1024, height: 720, label: '1024×720' },
+        };
+
+        const COURSERA_COLORS = {
+            text: '#0f1114', arrow: '#404b61',
+            layer1: { fill: '#e6b531', stroke: '#ffc936', side: '#cfa32b' },
+            layer2: { fill: '#79a5e6', stroke: '#86b7ff', side: '#5b85c7' },
+            layer3: { fill: '#397fe6', stroke: '#3f8dff', side: '#2b63b5' }
+        };
+
+        const CSP_COLORS = {
+            text: '#0f1114', arrow: '#1A496D',
+            layer1: { fill: '#4585B5', stroke: '#4585B5', side: '#306992' },
+            layer2: { fill: '#306992', stroke: '#306992', side: '#003055' },
+            layer3: { fill: '#003055', stroke: '#003055', side: '#0f2e46' }
+        };
+
+        const UMGC_COLORS = {
+            text: '#0f1114', arrow: '#310101',
+            layer1: { fill: '#008484', stroke: '#005555', side: '#006666' },
+            layer2: { fill: '#FDBF38', stroke: '#cfa32b', side: '#cfa32b' },
+            layer3: { fill: '#DA1A32', stroke: '#a81427', side: '#a81427' }
+        };
+
+        const CMU_COLORS = {
+            text: '#0f1114', arrow: '#07272D',
+            layer1: { fill: '#8DB9CA', stroke: '#6aa3b7', side: '#6aa3b7' },
+            layer2: { fill: '#FFC82E', stroke: '#cfa32b', side: '#cfa32b' },
+            layer3: { fill: '#6A0032', stroke: '#4d0023', side: '#4d0023' }
+        };
+
+        const STEVENS_COLORS = {
+            text: '#0f1114', arrow: '#1e2328',
+            layer1: { fill: '#7F7F7F', stroke: '#6b6b6b', side: '#5a5a5a' },
+            layer2: { fill: '#363D45', stroke: '#2b3038', side: '#1e2328' },
+            layer3: { fill: '#A32638', stroke: '#8a2030', side: '#6e1826' }
+        };
+
+        const getActiveColors = (mode) => {
+            if (mode === 'CSP') return CSP_COLORS;
+            if (mode === 'UMGC') return UMGC_COLORS;
+            if (mode === 'CMU') return CMU_COLORS;
+            if (mode === 'STEVENS') return STEVENS_COLORS;
+            return COURSERA_COLORS;
+        };
+
+        const AutoTextArea = ({ value, onChange, className }) => {
+            const txRef = useRef(null);
+            useEffect(() => {
+                txRef.current.style.height = "auto";
+                txRef.current.style.height = txRef.current.scrollHeight + "px";
+            }, [value]);
+            return <textarea ref={txRef} value={value} onChange={onChange} className={className} rows="1" />;
+        };
+
+        const App = () => {
+            // ── NEW: canvas size state ──
+            const [canvasSizeKey, setCanvasSizeKey] = useState('1920x1080');
+            const canvas = CANVAS_SIZES[canvasSizeKey];
+            const CANVAS_W = canvas.width;
+            const CANVAS_H = canvas.height;
+            const S = CANVAS_W / 1920;
+            const CONTENT_OFFSET_Y = (CANVAS_H - 1080 * S) / 2;
+
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                const activeColors = getActiveColors(mode);
+                setLayers(prev => prev.map(layer => {
+                    const lColor = activeColors['layer' + layer.id];
+                    return { ...layer, ...lColor };
+                }));
+            };
+
+            const [topText, setTopText] = useState("Source Code");
+            const [bottomText, setBottomText] = useState("Secure Application");
+            const [layers, setLayers] = useState([
+                { id: 1, label: "SAST", ...COURSERA_COLORS.layer1, y: 320 },
+                { id: 2, label: "DAST", ...COURSERA_COLORS.layer2, y: 550 },
+                { id: 3, label: "SCA", ...COURSERA_COLORS.layer3, y: 780 }
+            ]);
+
+            const center = 1920 / 2;
+            const plateW = 312;
+            const plateH = 55;
+            const depth = 22;
+
+            const arrowsStage1 = [-240, -160, -80, 0, 80, 160, 240];
+            const arrowsStage2 = [-160, -80, 0, 80, 160];
+            const arrowsStage3 = [-80, 0, 80];
+
+            const getTopPoints = (cx, cy) => `${cx},${cy - plateH} ${cx + plateW},${cy} ${cx},${cy + plateH} ${cx - plateW},${cy}`;
+            const getSidePath = (cx, cy) => `M ${cx + plateW},${cy} L ${cx},${cy + plateH} L ${cx - plateW},${cy} L ${cx - plateW},${cy + depth} L ${cx},${cy + plateH + depth} L ${cx + plateW},${cy + depth} Z`;
+
+            const buildExportStyle = () => `
+                @import url('${currentTheme.fontUrl}');
+                .callout-wrapper { display: inline-flex; align-items: center; position: relative; }
+                .responsive-text-box { background: white; padding: 10px 20px; border-radius: 15px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); white-space: nowrap; font-weight: 700; font-size: ${currentTheme.titleSize === '40px' ? '24px' : '28px'}; color: #0f1114; z-index: 1; font-family: ${currentTheme.fontFamily}; }
+                .external-accent-icon { width: 12px; height: 35px; border-radius: 0 4px 4px 0; margin-left: -5px; z-index: 2; }
+                .main-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize || '44px'}; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; text-anchor: middle; text-transform: ${styleMode === 'UMGC' ? 'uppercase' : 'none'}; }
+                .arrow-stroke { stroke: ${getActiveColors(styleMode).arrow}; stroke-width: 4.5px; fill: none; stroke-linecap: round; }
+                .arrow-head { fill: ${getActiveColors(styleMode).arrow}; }
+                .connector-path { fill: none; stroke-width: 2.5px; stroke-linejoin: round; }
+            `;
+
+            const exportSVG = () => {
+                const svg = document.querySelector('svg[data-export="funnel"]');
+                const clone = svg.cloneNode(true);
+                clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                clone.setAttribute('width', CANVAS_W);
+                clone.setAttribute('height', CANVAS_H);
+
+                const style = document.createElement('style');
+                style.textContent = buildExportStyle();
+                clone.prepend(style);
+
+                const blob = new Blob([`<?xml version="1.0" standalone="no"?>\n${new XMLSerializer().serializeToString(clone)}`], { type: 'image/svg+xml' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `vertical-funnel_${CANVAS_W}x${CANVAS_H}.svg`;
+                a.click();
+            };
+
+            const exportPNG = () => {
+                const target = document.querySelector('svg[data-export="funnel"]');
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                target.prepend(styleEl);
+                html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas2 => {
+                    target.removeChild(styleEl);
+                    const url = canvas2.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `vertical-funnel_${CANVAS_W}x${CANVAS_H}.png`;
+                    a.click();
+                });
+            };
+
+            return (
+                <div className="flex h-screen w-full">
+                    {/* Sidebar */}
+                    <div className="w-[25%] bg-white border-r p-6 shadow-xl z-20 overflow-y-auto">
+                        <h1 className="text-xl font-bold mb-6 text-blue-700 border-b pb-2 uppercase">Diagram Editor</h1>
+
+                        {/* ── NEW: Canvas Size Toggle ── */}
+                        <div className="mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                            <div className="flex gap-2">
+                                {Object.keys(CANVAS_SIZES).map(key => (
+                                    <button
+                                        key={key}
+                                        onClick={() => setCanvasSizeKey(key)}
+                                        className={`flex-1 py-1.5 px-2 rounded text-[10px] font-extrabold uppercase transition-all border-2 ${canvasSizeKey === key ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {CANVAS_SIZES[key].label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="mt-4 mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                            <div className="flex gap-2">
+                                {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                    <button
+                                        key={mode}
+                                        onClick={() => applyThemePalette(mode)}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-6">
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 block mb-1 uppercase tracking-widest">Main Input</label>
+                                <AutoTextArea value={topText} onChange={(e) => setTopText(e.target.value)} className="w-full p-2 border rounded font-semibold focus:ring-2 focus:ring-blue-500 outline-none" />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="space-y-4">
+                                <label className="text-[10px] font-black text-slate-400 block mb-1 uppercase tracking-widest">Layer Labels</label>
+                                {layers.map((layer, idx) => (
+                                    <div key={layer.id} className="flex gap-2 items-start">
+                                        <div className="w-2 h-8 rounded-full mt-2" style={{ backgroundColor: layer.fill }}></div>
+                                        <AutoTextArea
+                                            value={layer.label}
+                                            onChange={(e) => {
+                                                const newLayers = [...layers];
+                                                newLayers[idx].label = e.target.value;
+                                                setLayers(newLayers);
+                                            }}
+                                            className="flex-1 p-2 border rounded text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 block mb-1 uppercase tracking-widest">Main Output</label>
+                                <AutoTextArea value={bottomText} onChange={(e) => setBottomText(e.target.value)} className="w-full p-2 border rounded font-semibold focus:ring-2 focus:ring-blue-500 outline-none" />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-6">
+                            <button onClick={exportSVG} className="bg-blue-700 text-white font-bold py-3 rounded-lg hover:bg-blue-800 transition-all active:scale-95 uppercase text-xs">SVG</button>
+                            <button onClick={exportPNG} className="bg-slate-800 text-white font-bold py-3 rounded-lg hover:bg-slate-900 transition-all active:scale-95 uppercase text-xs">PNG</button>
+                        </div>
+                    </div>
+
+                    {/* Preview Canvas */}
+                    <div className="flex-1 flex items-center justify-center p-12 overflow-hidden">
+                        {/* ── MODIFIED: preview frame uses current canvas size ── */}
+                        <div className="bg-white shadow-2xl flex items-center justify-center relative rounded-sm" style={{ width: '100%', aspectRatio: `${CANVAS_W} / ${CANVAS_H}`, maxHeight: '100%' }}>
+                            <svg data-export="funnel" viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .main-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize || '44px'}; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; text-anchor: middle; text-transform: ${styleMode === 'UMGC' ? 'uppercase' : 'none'}; }
+                                        .arrow-stroke { stroke: ${getActiveColors(styleMode).arrow}; stroke-width: 4.5px; fill: none; stroke-linecap: round; }
+                                        .arrow-head { fill: ${getActiveColors(styleMode).arrow}; }
+                                        .connector-path { fill: none; stroke-width: 2.5px; stroke-linejoin: round; }
+                                        .responsive-text-box { font-family: ${currentTheme.fontFamily}; font-size: ${currentTheme.titleSize === '40px' ? '24px' : '28px'}; }
+                                    `}</style>
+                                </defs>
+
+                                {/* Full-canvas background */}
+                                <rect width={CANVAS_W} height={CANVAS_H} fill="white" />
+
+                                {/* ── Everything authored in 1920×1080 design space and uniformly scaled ── */}
+                                <g transform={`translate(0, ${CONTENT_OFFSET_Y}) scale(${S})`}>
+                                    <text x={center} y="120" className="main-title">{topText}</text>
+
+                                    {layers.map(layer => (
+                                        <g key={`plate-${layer.id}`}>
+                                            <path d={getSidePath(center, layer.y)} fill={layer.side} />
+                                            <polygon points={getTopPoints(center, layer.y)} fill={layer.fill} stroke={layer.stroke} strokeWidth="2" />
+
+                                            <path
+                                                d={`M ${center + plateW},${layer.y} 
+                                                   L ${center + plateW + 50},${layer.y} 
+                                                   L ${center + plateW + 80},${layer.y - 35}`}
+                                                className="connector-path"
+                                                stroke={layer.stroke}
+                                            />
+
+                                            <foreignObject x={center + plateW + 80} y={layer.y - 85} width="800" height="100">
+                                                <div xmlns="http://www.w3.org/1999/xhtml" className="flex items-center h-full">
+                                                    <div className="callout-wrapper">
+                                                        <div className="responsive-text-box" style={{ border: `2.5px solid ${layer.stroke}` }}>
+                                                            {layer.label}
+                                                        </div>
+                                                        <div className="external-accent-icon" style={{ backgroundColor: layer.stroke }}></div>
+                                                    </div>
+                                                </div>
+                                            </foreignObject>
+                                        </g>
+                                    ))}
+
+                                    {arrowsStage1.map((offset, i) => (
+                                        <g key={`s1-${i}`}>
+                                            <line x1={center + offset} y1="180" x2={center + offset} y2={layers[0].y - plateH} className="arrow-stroke" />
+                                            <polygon points={`${center + offset},${layers[0].y - plateH} ${center + offset - 10},${layers[0].y - plateH - 24} ${center + offset + 10},${layers[0].y - plateH - 24}`} className="arrow-head" />
+                                        </g>
+                                    ))}
+                                    {arrowsStage2.map((offset, i) => (
+                                        <g key={`s2-${i}`}>
+                                            <line x1={center + offset} y1={layers[0].y + plateH + depth} x2={center + offset} y2={layers[1].y - plateH} className="arrow-stroke" />
+                                            <polygon points={`${center + offset},${layers[1].y - plateH} ${center + offset - 10},${layers[1].y - plateH - 24} ${center + offset + 10},${layers[1].y - plateH - 24}`} className="arrow-head" />
+                                        </g>
+                                    ))}
+                                    {arrowsStage3.map((offset, i) => (
+                                        <g key={`s3-${i}`}>
+                                            <line x1={center + offset} y1={layers[1].y + plateH + depth} x2={center + offset} y2={layers[2].y - plateH} className="arrow-stroke" />
+                                            <polygon points={`${center + offset},${layers[2].y - plateH} ${center + offset - 10},${layers[2].y - plateH - 24} ${center + offset + 10},${layers[2].y - plateH - 24}`} className="arrow-head" />
+                                        </g>
+                                    ))}
+
+                                    <text x={center} y="950" className="main-title">{bottomText}</text>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

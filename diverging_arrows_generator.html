@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diverging Arrows Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: inherit;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-slate-100 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ICON LIBRARY ---
+        const ICON_LIBRARY = {
+            "TrendingUp": "M23 6l-9.5 9.5-5-5L1 18",
+            "Target": "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+            "Zap": "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
+            "Users": "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+            "BarChart": "M12 20V10M18 20V4M6 20v-6",
+            "Award": "M12 15C15.866 15 19 11.866 19 8C19 4.13401 15.866 1 12 1C8.13401 1 5 4.13401 5 8C5 11.866 8.13401 15 12 15ZM8.21 13.89L7 23L12 20L17 23L15.79 13.88",
+            "MessageCircle": "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
+        };
+
+        const Generator = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / 1920, canvasSize.height / 1080);
+            const contentTranslateX = (canvasSize.width - 1920 * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - 1080 * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const [mainTitle, setMainTitle] = useState("Making leadership reporting resonate?");
+
+            const [leftArrows, setLeftArrows] = useState([
+                { id: 1, title: "Use Contrast to Show Impact", desc: "Highlight before/after, risk/return", icon: "TrendingUp", color: currentTheme.colors.primary },
+                { id: 2, title: "Ground Data in Purpose", desc: "Start with the why behind your results", icon: "Target", color: currentTheme.colors.secondary }
+            ]);
+
+            const [rightArrows, setRightArrows] = useState([
+                { id: 3, title: "Speak Stakeholder Language", desc: "Execs: strategy; Teams: shared impact; Peers: collaboration", icon: "Users", color: currentTheme.colors.primary },
+                { id: 4, title: "Share Credit", desc: "Emphasize contributions, not just achievements", icon: "Award", color: currentTheme.colors.secondary }
+            ]);
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                setLeftArrows(leftArrows.map((item, idx) => ({
+                    ...item,
+                    color: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                })));
+                setRightArrows(rightArrows.map((item, idx) => ({
+                    ...item,
+                    color: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                })));
+            };
+
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            }, [leftArrows, rightArrows, styleMode, canvasSize]);
+
+            // --- Layout Engine ---
+            const calculateLayout = () => {
+                const CENTER_X = 960;
+                const START_Y = 300;
+                const END_Y_START = 400;
+                const GAP_Y = 220;
+                const SPREAD_X = 400;
+
+                const leftLayout = leftArrows.map((item, index) => {
+                    const y = END_Y_START + (index * GAP_Y);
+                    const x = CENTER_X - SPREAD_X;
+                    return { ...item, x, y };
+                });
+
+                const rightLayout = rightArrows.map((item, index) => {
+                    const y = END_Y_START + (index * GAP_Y);
+                    const x = CENTER_X + SPREAD_X;
+                    return { ...item, x, y };
+                });
+
+                return { leftLayout, rightLayout, CENTER_X, START_Y };
+            };
+
+            const { leftLayout, rightLayout, CENTER_X, START_Y } = calculateLayout();
+
+            // --- Handlers ---
+            const addItem = (side) => {
+                if (side === 'left') {
+                    if (leftArrows.length >= 3) return;
+                    const newItem = { id: Date.now(), title: "New Point", desc: "Description here", icon: "Zap", color: leftArrows.length % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary };
+                    setLeftArrows([...leftArrows, newItem]);
+                } else {
+                    if (rightArrows.length >= 3) return;
+                    const newItem = { id: Date.now(), title: "New Point", desc: "Description here", icon: "Zap", color: rightArrows.length % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary };
+                    setRightArrows([...rightArrows, newItem]);
+                }
+            };
+
+            const removeItem = (side, index) => {
+                if (side === 'left') {
+                    const next = leftArrows.filter((_, i) => i !== index).map((item, idx) => ({
+                        ...item,
+                        color: idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary
+                    }));
+                    setLeftArrows(next);
+                } else {
+                    const next = rightArrows.filter((_, i) => i !== index).map((item, idx) => ({
+                        ...item,
+                        color: idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary
+                    }));
+                    setRightArrows(next);
+                }
+            };
+
+            const updateItem = (side, index, field, val) => {
+                const list = side === 'left' ? [...leftArrows] : [...rightArrows];
+                list[index] = { ...list[index], [field]: val };
+                if (side === 'left') setLeftArrows(list);
+                else setRightArrows(list);
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('main-svg');
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'diverging_arrows_generator.png';
+                    a.click();
+                });
+            };
+
+            const handleDownload = () => {
+                const svg = document.getElementById("main-svg");
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svg);
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const fontStyle = `<style>@import url('${currentTheme.fontUrl}'); .title{ font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${styleMode === 'CMU' ? '90px' : '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; } .desc{font-family:${currentTheme.fontFamily};font-weight:400;}</style>`;
+                source = source.replace('</defs>', `${fontStyle}</defs>`);
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "diverging_arrows.svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            // Curved path from origin (CENTER_X, START_Y) to node (endX, endY)
+            const getArrowPath = (startX, startY, endX, endY) => {
+                const midY = (startY + endY) / 2;
+                const c1x = startX;
+                const c1y = midY;
+                const c2x = endX;
+                const c2y = midY;
+                return `M ${startX} ${startY} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${endX} ${endY}`;
+            };
+
+            const IconSelector = ({ value, onChange }) => (
+                <div className="relative inline-block w-full">
+                    <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full p-1 pl-7 border border-slate-300 rounded text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        {Object.keys(ICON_LIBRARY).sort().map(icon => <option key={icon} value={icon}>{icon}</option>)}
+                    </select>
+                    <div className="absolute left-1.5 top-1.5 pointer-events-none text-slate-500">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d={ICON_LIBRARY[value]} /></svg>
+                    </div>
+                </div>
+            );
+
+            // --- Sidebar arrow editor card ---
+            const ArrowEditor = ({ side, item, index, total }) => (
+                <div className="p-3 bg-slate-50 rounded border border-slate-200 space-y-2">
+                    <div className="flex justify-between items-center">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }}></span>
+                            {side === 'left' ? 'Left' : 'Right'} {index + 1}
+                        </span>
+                        {total > 1 && (
+                            <button onClick={() => removeItem(side, index)} className="text-red-500 hover:text-red-700 text-[10px] font-bold uppercase">Remove</button>
+                        )}
+                    </div>
+                    <input className="w-full p-1.5 border rounded text-xs font-semibold" value={item.title} onChange={e => updateItem(side, index, 'title', e.target.value)} placeholder="Title" />
+                    <textarea rows="2" className="w-full p-1.5 border rounded text-xs resize-none" value={item.desc} onChange={e => updateItem(side, index, 'desc', e.target.value)} placeholder="Description" />
+                    <div className="flex items-center gap-2">
+                        <label className="text-[10px] text-slate-500 font-bold uppercase">Icon</label>
+                        <IconSelector value={item.icon} onChange={(v) => updateItem(side, index, 'icon', v)} />
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <label className="text-[10px] text-slate-500 font-bold uppercase">Color</label>
+                        <input type="color" value={item.color} onChange={e => updateItem(side, index, 'color', e.target.value)} className="w-7 h-7 rounded border-none cursor-pointer" />
+                    </div>
+                </div>
+            );
+
+            // Wrap text onto multiple lines by character count
+            const wrapText = (text, maxChars) => {
+                if (!text) return [];
+                const words = text.split(' ');
+                const lines = [];
+                let current = words[0] || '';
+                for (let i = 1; i < words.length; i++) {
+                    if ((current + ' ' + words[i]).length <= maxChars) {
+                        current += ' ' + words[i];
+                    } else {
+                        lines.push(current);
+                        current = words[i];
+                    }
+                }
+                if (current) lines.push(current);
+                return lines;
+            };
+
+            // Node rendering inside the SVG
+            const renderNode = (node, side) => {
+                const iconCx = side === 'left' ? node.x - 40 : node.x + 40;
+                const textX = side === 'left' ? node.x - 90 : node.x + 90;
+                const textAnchor = side === 'left' ? 'end' : 'start';
+
+                const titleLines = wrapText(node.title, 24);
+                const descLines = wrapText(node.desc, 32);
+
+                const titleSize = parseFloat(currentTheme.labelSize) || 44;
+                const titleLineHeight = titleSize * 1.15;
+                const descSize = 28;
+                const descLineHeight = descSize * 1.25;
+
+                // Vertically center the title+desc block around node.y
+                const blockHeight = (titleLines.length * titleLineHeight) + 10 + (descLines.length * descLineHeight);
+                const titleStartY = node.y - blockHeight / 2 + titleSize;
+
+                return (
+                    <g key={node.id}>
+                        {/* Connector line: pivot -> node */}
+                        <path d={getArrowPath(CENTER_X, START_Y, side === 'left' ? node.x - 60 : node.x + 60, node.y)} fill="none" stroke={node.color} strokeWidth="6" />
+                        {/* Icon circle */}
+                        <circle cx={iconCx} cy={node.y} r="42" fill={node.color} />
+                        <g transform={`translate(${iconCx - 18}, ${node.y - 18})`}>
+                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d={ICON_LIBRARY[node.icon] || ICON_LIBRARY["Zap"]} />
+                            </svg>
+                        </g>
+                        {/* Title (wrapped) */}
+                        {titleLines.map((line, i) => (
+                            <text key={`t-${i}`} x={textX} y={titleStartY + i * titleLineHeight} textAnchor={textAnchor} className="svg-text" style={{ fill: currentTheme.colors.text, fontSize: titleSize + 'px', fontWeight: 600 }}>
+                                {line}
+                            </text>
+                        ))}
+                        {/* Description (wrapped) */}
+                        {descLines.map((line, i) => (
+                            <text key={`d-${i}`} x={textX} y={titleStartY + titleLines.length * titleLineHeight + 10 + i * descLineHeight} textAnchor={textAnchor} className="svg-text" style={{ fill: currentTheme.colors.text, fontSize: descSize + 'px', fontWeight: 400 }}>
+                                {line}
+                            </text>
+                        ))}
+                    </g>
+                );
+            };
+
+            return (
+                <div className="flex h-screen overflow-hidden">
+                    {/* Sidebar */}
+                    <div className="w-[450px] bg-white border-r border-slate-200 flex flex-col shadow-xl z-10">
+                        <div className="p-6 border-b border-slate-100">
+                            <h2 className="text-xl font-bold flex items-center gap-2 text-blue-700">
+                                <i data-lucide="git-merge" className="w-5 h-5"></i>
+                                Diverging Arrows
+                            </h2>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mt-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette */}
+                            <div className="mt-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                            {/* Main Title */}
+                            <div>
+                                <label className="text-xs font-bold text-slate-400 uppercase">Main Title</label>
+                                <textarea rows="2" className="w-full p-2 border rounded text-sm font-bold resize-none mt-1" value={mainTitle} onChange={e => setMainTitle(e.target.value)} />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Left arrows */}
+                            <div>
+                                <div className="flex items-center justify-between mb-2">
+                                    <label className="text-xs font-bold text-slate-400 uppercase">Left Arrows ({leftArrows.length})</label>
+                                    <button onClick={() => addItem('left')} disabled={leftArrows.length >= 3} className="text-[10px] font-bold uppercase px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed">+ Add</button>
+                                </div>
+                                <div className="space-y-2">
+                                    {leftArrows.map((item, i) => (
+                                        <ArrowEditor key={item.id} side="left" item={item} index={i} total={leftArrows.length} />
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Right arrows */}
+                            <div>
+                                <div className="flex items-center justify-between mb-2">
+                                    <label className="text-xs font-bold text-slate-400 uppercase">Right Arrows ({rightArrows.length})</label>
+                                    <button onClick={() => addItem('right')} disabled={rightArrows.length >= 3} className="text-[10px] font-bold uppercase px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed">+ Add</button>
+                                </div>
+                                <div className="space-y-2">
+                                    {rightArrows.map((item, i) => (
+                                        <ArrowEditor key={item.id} side="right" item={item} index={i} total={rightArrows.length} />
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Export */}
+                        <div className="p-4 border-t border-slate-100 bg-slate-50">
+                            <div className="grid grid-cols-2 gap-2">
+                                <button onClick={handleDownload} className="bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-bold uppercase tracking-widest py-3 rounded">SVG</button>
+                                <button onClick={handleExportPNG} className="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold uppercase tracking-widest py-3 rounded">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Preview */}
+                    <div className="flex-1 bg-slate-200 flex items-center justify-center overflow-auto">
+                        <div
+                            className="bg-white shadow-2xl"
+                            style={{
+                                width: canvasSize.width,
+                                height: canvasSize.height,
+                                minWidth: canvasSize.width,
+                                minHeight: canvasSize.height,
+                                transform: `scale(${canvasSize.width === 1920 ? 0.5 : 0.7})`,
+                                transformOrigin: 'center'
+                            }}
+                        >
+                            <svg
+                                id="main-svg"
+                                width={canvasSize.width}
+                                height={canvasSize.height}
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .svg-text { font-family: ${currentTheme.fontFamily}; }
+                                    `}</style>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="white" />
+
+                                {/* All design content at original 1920x1080 coords, scaled to fit canvas */}
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    {/* Main title */}
+                                    <text x={CENTER_X} y={160} textAnchor="middle" className="svg-text" style={{ fill: (titleColorOverride || currentTheme.colors.title), fontSize: currentTheme.titleSize, fontWeight: 600 }}>
+                                        {mainTitle}
+                                    </text>
+
+                                    {/* Origin pivot */}
+                                    <circle cx={CENTER_X} cy={START_Y} r="14" fill={currentTheme.colors.primary} />
+
+                                    {/* Left & right nodes with curved arrows */}
+                                    {leftLayout.map(n => renderNode(n, 'left'))}
+                                    {rightLayout.map(n => renderNode(n, 'right'))}
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Generator />);
+    </script>
+</body>
+
+</html>

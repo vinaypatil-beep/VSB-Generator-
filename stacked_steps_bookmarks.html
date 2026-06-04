@@ -1,0 +1,786 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stacked Steps - Exact Fonts</title>
+
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+    <script crossorigin
+        src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .canvas-area {
+            background-color: #ffffff;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        .font-main-title {
+            font-family: 'Source Sans Pro', sans-serif;
+            font-weight: 600;
+            font-size: 96px;
+            fill: #0056d2;
+        }
+
+        .font-step-number {
+            font-family: 'Source Sans Pro', sans-serif;
+            font-weight: 600;
+            font-size: 40px;
+            fill: #fff;
+        }
+
+        .html-text-container {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            height: 100%;
+            color: white;
+            font-family: 'Source Sans Pro', sans-serif;
+            padding-right: 20px;
+        }
+
+        .html-title {
+            font-size: 36px;
+            font-weight: 400;
+            line-height: 1.1;
+            margin-bottom: 4px;
+        }
+
+        .html-desc {
+            font-size: 36px;
+            font-weight: 400;
+            line-height: 1.2;
+            opacity: 0.9;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background: #1e293b;
+            width: 800px;
+            max-height: 80vh;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            color: #f8fafc;
+            border: 1px solid #334155;
+        }
+
+        .modal-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e293b;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            background: #0f172a;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            background: #334155;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+        }
+
+        .icon-btn img {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+            filter: brightness(0) invert(1);
+            opacity: 0.9;
+        }
+
+        .icon-btn:hover img {
+            opacity: 1;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 500;
+        }
+
+        .icon-btn:hover .icon-label {
+            color: #ffffff;
+        }
+
+        .modal-search {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            background: #1e293b;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #334155;
+            color: #ffffff;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            background: #0f172a;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+        }
+
+        .search-input::placeholder {
+            color: #64748b;
+        }
+
+        .white-filter {
+            filter: brightness(0) invert(1);
+        }
+    </style>
+    <script src="png_export.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // ── NEW: Canvas size presets ──
+        const CANVAS_SIZES = {
+            '1920x1080': { width: 1920, height: 1080, label: '1920×1080' },
+            '1024x720': { width: 1024, height: 720, label: '1024×720' },
+        };
+
+        const IconLayers = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const UploadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+
+        const IconStep5 = () => (
+            <g transform="translate(605, 290)">
+                <path fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" d="M21.01,21.33h11.75l-1.38,2.77M24.46,29.63h-33.23M41.07,13.02s4.15,1.38,1.38,6.92c-1.28,2.73-2.81,5.35-4.55,7.81M9.18,-0.41c-.38-.64-.83-1.24-1.34-1.79-3.56.43-6.92,1.87-9.69,4.15-4.29,3.92-6.79,9.42-6.92,15.23,2.25,2.24,5.17,3.69,8.31,4.15,8.31,1.38,12.46-1.38,12.46-1.38l-5.54,9.69h6.92c4.15,0,6.07-5.23,8.31-9.69,2.77-5.54-1.38-6.92-1.38-6.92M15.7,1.92c5.29-2.59,11.23-3.54,17.06-2.74,15.16,1.38,19.38,12.46,19.38,23.5s-4.15,19.38-12.46,19.38-10.75-5.44-9.69-9.69c.54-2.35,2.35-4.19,4.69-4.77,2.34-.58,4.8.19,6.38,2,2.77,2.77,0,6.92-2.77,5.54M6.46,9.56c0,.38-.31.69-.69.69M5.77,10.25c-.38,0-.69-.31-.69-.69M5.08,9.56c0-.38.31-.69.69-.69M5.77,8.87c.38,0,.69.31.69.69M12,9.56c0,3.44-2.79,6.23-6.23,6.23M5.77,15.79c-3.44,0-6.23-2.79-6.23-6.23M-0.46,9.56c0-3.44,2.79-6.23,6.23-6.23M5.77,3.33c3.44,0,6.23,2.79,6.23,6.23" />
+            </g>
+        );
+        const IconStep4 = () => (
+            <g transform="translate(585, 420)">
+                <path fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" d="M22.82,16.46c1.35-1.47,1.35-3.54,0-5.01-3.72-4.12-12.18-12.37-22.33-12.37s-18.6,8.25-22.33,12.37c-1.35,1.47-1.35,3.53,0,5.01,3.72,4.42,12.18,12.37,22.33,12.37,1.01,0,2-.08,2.98-.23M16.89,46.56l4.47,2.98,7.45-11.92M27.05,20.74h-8.4c-1.55,0-2.8,1.25-2.8,2.8v2.9c0,1.55,1.25,2.8,2.8,2.8h8.4c1.55,0,2.8-1.25,2.8-2.8v-2.9c0-1.55-1.25-2.8-2.8-2.8ZM29.84,24.72h4.2c.74,0,1.46.3,1.98.82s.82,1.24.82,1.98v28.01c0,.74-.3,1.46-.82,1.98s-1.24.82-1.98.82h-22.41c-.74,0-1.46-.3-1.98-.82-.53-.53-.82-1.24-.82-1.98v-28.01c0-.74.3-1.46.82-1.98.53-.53,1.24-.82,1.98-.82h4.2M0.49,20.85c3.81,0,6.89-3.09,6.89-6.89s-3.09-6.89-6.89-6.89-6.89,3.09-6.89,6.89,3.09,6.89,6.89,6.89Z" />
+            </g>
+        );
+        const IconStep3 = () => (
+            <g transform="translate(540, 560)">
+                <path fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" d="M21.23,39.13c0,2.24-1.82,4.06-4.06,4.06s-4.06-1.82-4.06-4.06v-4.06h8.12v4.06ZM48.32,53.31v-18.25h-62.3v18.25c0,1.5,1.21,2.71,2.71,2.71h56.88c1.5,0,2.71-1.22,2.71-2.71ZM24.11,35.06l4.83-21.72,7.99,1.78-4.66,19.95h-8.16ZM29.7,0.61c-.83,3.72-5.21,6.21-11.21,4.87l-1.17,5.26,28.08,6.24,2.73-12.28-18.42-4.1ZM10.33,15.44c-.97,2.21-2.6,4.07-4.65,5.33l2.74,14.29h-8.57l-2.43-12.71c-4.87-.85-8.71-4.62-9.64-9.47-.93-4.86,1.24-9.78,5.45-12.37l1.7,8.85,4.92,3.34,3.34-4.91-1.7-8.85c3.6.62,6.72,2.87,8.44,6.1,1.73,3.22,1.87,7.06.4,10.41Z" />
+            </g>
+        );
+        const IconStep2 = () => (
+            <g transform="translate(500, 700)">
+                <path fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" d="M22.72,12.42v29.07M18.31,54.22c1.35.73,2.87,1.11,4.41,1.11M18.56,-0.31c1.26-.73,2.7-1.11,4.15-1.11M6.31,20.69c.14,0,.28.04.42.04,4.97,0,9-4.03,9-9M14.79,5.19c2.68-.9,4.25-3.68,3.64-6.44-.61-2.76-3.21-4.62-6.02-4.31-2.81.31-4.94,2.69-4.93,5.52,0,.5.08,1,.22,1.48-.31-.03-.6-.09-.92-.09-3.95-.02-7.57,2.22-9.32,5.77-1.75,3.55-1.32,7.78,1.11,10.9-4.33.3-7.7,3.9-7.7,8.25s3.36,7.95,7.7,8.25c-2.43,3.12-2.86,7.36-1.11,10.9s5.37,5.79,9.32,5.77c.31,0,.61-.07.92-.09-.82,2.91.84,5.94,3.74,6.81,2.9.87,5.96-.75,6.87-3.63.91-2.88-.66-5.97-3.52-6.93M15.73,40.8c0-4.97-4.03-9-9-9-.14,0-.28.04-.42.04M38.72,2.56c0,1.99-1.61,3.6-3.6,3.6s-3.6-1.61-3.6-3.6v-4.33c0-1.99,1.61-3.6,3.6-3.6s3.6,1.61,3.6,3.6v4.33ZM38.72,54.44c0,1.99-1.61,3.6-3.6,3.6s-3.6-1.61-3.6-3.6v-4.33c0-1.99,1.61-3.6,3.6-3.6s3.6,1.61,3.6,3.6v4.33ZM47.64,58.04h5.77M47.64,46.5h1.44c.8,0,1.44.65,1.44,1.44v10.1M38.72,37.15c0,1.99-1.61,3.6-3.6,3.6s-3.6-1.61-3.6-3.6v-4.33c0-1.99,1.61-3.6,3.6-3.6s3.6,1.61,3.6,3.6v4.33ZM54.14,19.72c0,1.99-1.61,3.61-3.61,3.61s-3.61-1.61-3.61-3.61v-4.33c0-1.99,1.61-3.61,3.61-3.61s3.61,1.61,3.61,3.61v4.33ZM47.64,40.76h5.77M47.64,29.22h1.44c.8,0,1.44.65,1.44,1.44v10.1M47.64,5.9h5.77M47.64,-5.64h1.44c.8,0,1.44.65,1.44,1.44v10.1M32.23,23.33h5.77M32.23,11.79h1.44c.8,0,1.44.65,1.44,1.44v10.1" />
+            </g>
+        );
+        const IconStep1 = () => (
+            <g transform="translate(470, 840)">
+                <path fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" d="M30.36,4.25h-12.46c-.76,0-1.38.62-1.38,1.38v19.38c0,.76.62,1.38,1.38,1.38h12.46M30.36,9.78h9.69M16.51,15.32h5.54M16.51,9.78h5.54M30.36,4.25h5.54M44.2,-1.06v-5.77M46.97,26.4h-16.61v-31.15c0-.46.23-.9.62-1.15.38-.26.87-.3,1.3-.13l13.84,5.77c.52.21.85.72.85,1.28v25.38ZM41.03,33.32c-2.36,2.64-5.74,4.16-9.29,4.16s-6.93-1.51-9.29-4.16M8.89,20.86h-7.61c-.76,0-1.38.62-1.38,1.38v5.54c0,.76.62,1.38,1.38,1.38h7.6c.57,2.81,1.5,5.52,2.77,8.09l-5.37,5.38c-.54.54-.54,1.42,0,1.96l5.88,5.87c.54.54,1.42.54,1.96,0l5.38-5.38c2.56,1.28,5.28,2.21,8.09,2.78v7.6c0,.76.62,1.38,1.38,1.38h5.54c.76,0,1.38-.62,1.38-1.38v-7.6c2.8-.56,5.52-1.5,8.08-2.77l5.38,5.38c.54.54,1.42.54,1.96,0l5.87-5.88c.54-.54.54-1.42,0-1.96l-5.38-5.39c1.27-2.56,2.2-5.28,2.77-8.09h7.61c.76,0,1.38-.62,1.38-1.38v-5.54c0-.76-.62-1.38-1.38-1.38h-7.61" />
+            </g>
+        );
+
+        const INITIAL_DATA = {
+            title: "Mastering Intelligent Agent Design",
+            steps: [
+                { id: 5, number: "5", title: "Adaptability Design", desc: "Creating systems that improve and adapt under pressure.", fill: "#0056d2", tabFill: "#dce9ff", foldStart: "#003a8c", foldEnd: "#0047b3", cy: 318, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5, icon: null },
+                { id: 4, number: "4", title: "Behavior Evaluation", desc: "Analyzing and improving agent reliability.", fill: "#003584", tabFill: "#dce9ff", foldStart: "#002f75", foldEnd: "#003a8c", cy: 457, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5, icon: null },
+                { id: 3, number: "3", title: "Hands-on Frameworks", desc: "Building and testing agents with real tools.", fill: "#0056d2", tabFill: "#dce9ff", foldStart: "#002357", foldEnd: "#002f75", cy: 596, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5, icon: null },
+                { id: 2, number: "2", title: "Decision Logic", desc: "Developing structured decision-making processes.", fill: "#003584", tabFill: "#dce9ff", foldStart: "#00183d", foldEnd: "#002357", cy: 734, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5, icon: null },
+                { id: 1, number: "1", title: "Agent Architecture", desc: "Understanding core agent designs and their behaviors.", fill: "#0056d2", tabFill: "#dce9ff", foldStart: "none", foldEnd: "none", cy: 873, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5, icon: null }
+            ]
+        };
+
+        function App() {
+            // ── NEW: canvas size state ──
+            const [canvasSizeKey, setCanvasSizeKey] = useState('1920x1080');
+            const canvas = CANVAS_SIZES[canvasSizeKey];
+            const CANVAS_W = canvas.width;
+            const CANVAS_H = canvas.height;
+            const S = CANVAS_W / 1920;
+            const CONTENT_OFFSET_Y = (CANVAS_H - 1080 * S) / 2;
+
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+
+                const courseraSteps = [
+                    { fill: "#0056d2", tabFill: "#dce9ff", foldStart: "#003a8c", foldEnd: "#0047b3" },
+                    { fill: "#003584", tabFill: "#dce9ff", foldStart: "#002f75", foldEnd: "#003a8c" },
+                    { fill: "#0056d2", tabFill: "#dce9ff", foldStart: "#002357", foldEnd: "#002f75" },
+                    { fill: "#003584", tabFill: "#dce9ff", foldStart: "#00183d", foldEnd: "#002357" },
+                    { fill: "#0056d2", tabFill: "#dce9ff", foldStart: "none", foldEnd: "none" }
+                ];
+                const cspSteps = [
+                    { fill: "#003055", tabFill: "#cae8fa", foldStart: "#001a33", foldEnd: "#002347" },
+                    { fill: "#1A496D", tabFill: "#cae8fa", foldStart: "#0f2e46", foldEnd: "#001a33" },
+                    { fill: "#003055", tabFill: "#cae8fa", foldStart: "#001122", foldEnd: "#0f2e46" },
+                    { fill: "#1A496D", tabFill: "#cae8fa", foldStart: "#000a12", foldEnd: "#001122" },
+                    { fill: "#00255d", tabFill: "#cae8fa", foldStart: "none", foldEnd: "none" }
+                ];
+                const umgcSteps = [
+                    { fill: "#008484", tabFill: "#e0f2f2", foldStart: "#005a5a", foldEnd: "#008484" },
+                    { fill: "#DA1A32", tabFill: "#fce8e8", foldStart: "#8b1122", foldEnd: "#DA1A32" },
+                    { fill: "#008484", tabFill: "#e0f2f2", foldStart: "#005a5a", foldEnd: "#008484" },
+                    { fill: "#DA1A32", tabFill: "#fce8e8", foldStart: "#8b1122", foldEnd: "#DA1A32" },
+                    { fill: "#008484", tabFill: "#e0f2f2", foldStart: "none", foldEnd: "none" }
+                ];
+                const cmuSteps = [
+                    { fill: "#6A0032", tabFill: "#fce8e8", foldStart: "#4D0023", foldEnd: "#6A0032" },
+                    { fill: "#07272D", tabFill: "#e2e8f0", foldStart: "#021114", foldEnd: "#07272D" },
+                    { fill: "#FFC82E", tabFill: "#fff7e0", foldStart: "#C49A21", foldEnd: "#FFC82E" },
+                    { fill: "#8DB9CA", tabFill: "#f0f7f9", foldStart: "#6690A3", foldEnd: "#8DB9CA" },
+                    { fill: "#6A0032", tabFill: "#fce8e8", foldStart: "none", foldEnd: "none" }
+                ];
+                const stevensSteps = [
+                    { fill: "#A32638", tabFill: "#f0d5d8", foldStart: "#6e1826", foldEnd: "#8a2030" },
+                    { fill: "#363D45", tabFill: "#e2e4e6", foldStart: "#1e2328", foldEnd: "#2b3038" },
+                    { fill: "#A32638", tabFill: "#f0d5d8", foldStart: "#5a1220", foldEnd: "#6e1826" },
+                    { fill: "#363D45", tabFill: "#e2e4e6", foldStart: "#141a1e", foldEnd: "#1e2328" },
+                    { fill: "#A32638", tabFill: "#f0d5d8", foldStart: "none", foldEnd: "none" }
+                ];
+                const palette = mode === 'CSP' ? cspSteps : (mode === 'UMGC' ? umgcSteps : (mode === 'CMU' ? cmuSteps : (mode === 'STEVENS' ? stevensSteps : courseraSteps)));
+
+                setData(prev => ({
+                    ...prev,
+                    steps: prev.steps.map((step, idx) => ({
+                        ...step,
+                        fill: palette[idx].fill,
+                        tabFill: palette[idx].tabFill,
+                        foldStart: palette[idx].foldStart,
+                        foldEnd: palette[idx].foldEnd
+                    }))
+                }));
+            };
+
+            const [data, setData] = useState(INITIAL_DATA);
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [activeIdx, setActiveIdx] = useState(null);
+
+            const openModal = (idx) => { setActiveIdx(idx); setIsModalOpen(true); };
+
+            const handleLibraryIconSelect = (filename) => {
+                const rawContent = window.ICON_MANIFEST[filename];
+                if (!rawContent) return;
+                const processed = rawContent
+                    .replace(/<\?xml.*?\?>/gi, '')
+                    .replace(/<!DOCTYPE[^>]*>/gi, '')
+                    .replace(/fill="(?!none)[^"]*"/gi, 'fill="none"')
+                    .replace(/stroke="[^"]*"/gi, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/gi, '')
+                    .replace(/width="[^"]*"/gi, '')
+                    .replace(/height="[^"]*"/gi, '')
+                    .replace('<svg', '<svg width="24" height="24"');
+
+                const ns = [...data.steps];
+                ns[activeIdx].libraryIcon = processed;
+                ns[activeIdx].icon = null;
+                setData({ ...data, steps: ns });
+                setIsModalOpen(false);
+            };
+
+            const clearIcon = (idx) => {
+                const ns = [...data.steps];
+                ns[idx].libraryIcon = null;
+                ns[idx].icon = null;
+                setData({ ...data, steps: ns });
+            };
+
+            const updateIconScale = (idx, scale) => {
+                const ns = [...data.steps];
+                ns[idx].iconScale = scale;
+                setData({ ...data, steps: ns });
+            };
+
+            const updateIconStrokeWidth = (idx, scale) => {
+                const ns = [...data.steps];
+                ns[idx].iconStrokeWidth = scale;
+                setData({ ...data, steps: ns });
+            };
+
+            const svgRef = useRef();
+
+            const updateStep = (id, field, value) => {
+                setData({ ...data, steps: data.steps.map(step => step.id === id ? { ...step, [field]: value } : step) });
+            };
+
+            const handleIconUpload = (idx, e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (f) => {
+                        const ns = [...data.steps];
+                        ns[idx].icon = f.target.result;
+                        ns[idx].libraryIcon = null;
+                        setData({ ...data, steps: ns });
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const buildExportStyle = () => `
+                @import url('${currentTheme.fontUrl}');
+                .font-main-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-size: ${currentTheme.titleSize || '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; font-weight: 600; text-transform: ${styleMode === 'UMGC' ? 'uppercase' : 'none'}; }
+                .font-step-number { font-family: ${currentTheme.fontFamily}; font-size: 40px; fill: ${currentTheme.colors.boxText || '#fff'}; font-weight: 600; }
+                .html-text-container { display: flex; flex-direction: column; justify-content: center; height: 100%; color: ${currentTheme.colors.boxText || '#fff'}; padding-right: 20px; font-family: ${currentTheme.fontFamily}; }
+                .html-title { font-size: 36px; font-weight: 700; line-height: 1.1; margin-bottom: 4px; }
+                .html-desc { font-size: ${currentTheme.labelSize || '36px'}; font-weight: 400; line-height: 1.2; opacity: 0.9; }
+            `;
+
+            const handleExportPNG = () => {
+                const target = svgRef.current;
+                const svgClone = target.cloneNode(true);
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                svgClone.prepend(styleEl);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const container = document.createElement('div');
+                container.style.position = 'absolute';
+                container.style.left = '-9999px';
+                container.appendChild(svgClone);
+                document.body.appendChild(container);
+
+                html2canvas(svgClone, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas2 => {
+                    document.body.removeChild(container);
+                    const url = canvas2.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `stacked_steps_bookmarks_${CANVAS_W}x${CANVAS_H}.png`;
+                    a.click();
+                });
+            };
+
+            const downloadSVG = () => {
+                const svgClone = svgRef.current.cloneNode(true);
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                svgClone.prepend(styleEl);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svgClone);
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `stacked_steps_${CANVAS_W}x${CANVAS_H}.svg`;
+                link.click();
+            };
+
+            return (<>
+                <div className="flex h-screen w-screen overflow-hidden">
+                    <div className="w-96 bg-white border-r border-slate-200 flex flex-col z-20 shadow-xl">
+                        <div className="p-6 border-b border-slate-100 bg-slate-50">
+                            <h2 className="text-xl font-bold text-slate-800">Control Panel</h2>
+
+                            {/* ── NEW: Canvas Size Toggle ── */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(CANVAS_SIZES).map(key => (
+                                        <button
+                                            key={key}
+                                            onClick={() => setCanvasSizeKey(key)}
+                                            className={`flex-1 py-1.5 px-2 rounded text-[10px] font-extrabold uppercase transition-all border-2 ${canvasSizeKey === key ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {CANVAS_SIZES[key].label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">Main Title</label>
+                                <input className="w-full p-2 border border-slate-300 rounded text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none" value={data.title} onChange={(e) => setData({ ...data, title: e.target.value })} />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                                <div style={{ marginTop: '8px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Icon Stroke Width</label>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <input type="range" min="0.5" max="8" step="0.5" value={iconStrokeWidth} onChange={e => setIconStrokeWidth(parseFloat(e.target.value))} style={{ flex: 1, accentColor: '#3b82f6' }} />
+                                        <span style={{ fontSize: '11px', color: '#64748b', minWidth: '36px' }}>{iconStrokeWidth}px</span>
+                                    </div>
+                                </div>
+                            </div>
+                            {data.steps.map((step, i) => (
+                                <div key={step.id} className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <h3 className="font-bold text-slate-700 text-sm">Step {step.number}</h3>
+                                        <div className="w-4 h-4 rounded-full" style={{ backgroundColor: step.fill }}></div>
+                                    </div>
+                                    <div className="space-y-3">
+                                        <input className="w-full p-2 border rounded text-xs font-bold" value={step.title} onChange={(e) => updateStep(step.id, 'title', e.target.value)} placeholder="Title" />
+                                        <textarea className="w-full p-2 border rounded text-xs" value={step.desc} onChange={(e) => updateStep(step.id, 'desc', e.target.value)} placeholder="Description" rows="2" />
+                                        <div className="space-y-4">
+                                            {(step.libraryIcon || step.icon) ? (
+                                                <div className="space-y-2">
+                                                    <div className="flex items-center gap-2 bg-white p-2 rounded border">
+                                                        <div className="w-10 h-10 border rounded flex items-center justify-center p-1 bg-slate-50 overflow-hidden">
+                                                            {step.libraryIcon ? <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(step.libraryIcon, step.iconStrokeWidth || iconStrokeWidth) }} className="w-full h-full text-blue-600" /> : <img src={step.icon} className="w-full h-full object-contain" />}
+                                                        </div>
+                                                        <button onClick={() => openModal(i)} className="text-[10px] text-blue-500 hover:underline font-bold uppercase transition">Change</button>
+                                                        <button onClick={() => clearIcon(i)} className="text-[10px] text-red-500 hover:underline font-bold uppercase px-2 transition">Remove</button>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 px-1">
+                                                        <label className="text-[10px] text-gray-400 font-bold uppercase">Scale</label>
+                                                        <input type="range" min="1" max="6" step="0.1" value={step.iconScale || 3} onChange={(e) => updateIconScale(i, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-500" />
+                                                        <span className="text-[10px] text-gray-500 w-8">{(step.iconScale || 3).toFixed(1)}x</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 px-1" style={{ marginTop: '4px' }}>
+                                                        <label className="text-[10px] text-gray-400 font-bold uppercase" style={{ minWidth: '36px' }}>Stroke</label>
+                                                        <input type="range" min="0.5" max="6" step="0.5" value={step.iconStrokeWidth || 1.5} onChange={(e) => updateIconStrokeWidth(i, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-500" />
+                                                        <span className="text-[10px] text-gray-500 w-8">{step.iconStrokeWidth || 1.5}</span>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="flex gap-2">
+                                                    <button onClick={() => openModal(i)} className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-1.5 rounded cursor-pointer font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1 uppercase">
+                                                        <IconLayers /> Library
+                                                    </button>
+                                                    <label className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-1.5 rounded cursor-pointer font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1 uppercase">
+                                                        <UploadIcon /> Upload
+                                                        <input type="file" className="hidden" onChange={(e) => handleIconUpload(i, e)} />
+                                                    </label>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div style={{ marginTop: '6px' }}>
+                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                {((window.THEME_PALETTES || {})[styleMode] || (window.THEME_PALETTES || {}).COURSERA || []).map(_c => (
+                                                    <button key={_c} onClick={() => { updateStep(step.id, 'fill', _c) }} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: step.fill === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="p-6 border-t bg-slate-50">
+                            <div className="grid grid-cols-2 gap-4 mt-8">
+                                <button onClick={downloadSVG} className="bg-slate-900 text-white py-3 rounded-lg font-bold hover:bg-black transition shadow-lg text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className="bg-slate-900 text-white py-3 rounded-lg font-bold hover:bg-black transition shadow-lg text-[10px] uppercase tracking-widest">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Canvas */}
+                    <div className="flex-1 canvas-area flex items-center justify-center p-8 overflow-auto">
+                        <div className="bg-white shadow-2xl rounded-sm w-full max-w-[1400px] flex items-center justify-center relative border border-slate-200" style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}>
+                            <svg ref={svgRef} viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} className="w-full h-full">
+                                <defs>
+                                    <style>
+                                        {`
+                                            @import url('${currentTheme.fontUrl}');
+                                            .font-main-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-size: ${currentTheme.titleSize || '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; font-weight: 600; text-transform: ${styleMode === 'UMGC' ? 'uppercase' : 'none'}; }
+                                            .font-step-number { font-family: ${currentTheme.fontFamily}; font-size: 40px; fill: ${currentTheme.colors.boxText || '#fff'}; font-weight: 600; }
+                                            .html-text-container { display: flex; flex-direction: column; justify-content: center; height: 100%; color: ${currentTheme.colors.boxText || '#fff'}; padding-right: 20px; font-family: ${currentTheme.fontFamily}; }
+                                            .html-title { font-size: 36px; font-weight: 700; line-height: 1.1; margin-bottom: 4px; }
+                                            .html-desc { font-size: ${currentTheme.labelSize || '36px'}; font-weight: 400; line-height: 1.2; opacity: 0.9; }
+                                        `}
+                                    </style>
+                                    {data.steps.map(step => step.foldStart !== "none" && (
+                                        <linearGradient key={`fold-grad-${step.id}`} id={`fold-grad-${step.id}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                                            <stop offset="0%" style={{ stopColor: step.foldStart, stopOpacity: 1 }} />
+                                            <stop offset="100%" style={{ stopColor: step.foldEnd, stopOpacity: 1 }} />
+                                        </linearGradient>
+                                    ))}
+                                </defs>
+
+                                {/* Full-canvas background */}
+                                <rect width={CANVAS_W} height={CANVAS_H} fill="white" />
+
+                                {/* ── Everything authored in 1920×1080 design space and uniformly scaled ── */}
+                                <g transform={`translate(0, ${CONTENT_OFFSET_Y}) scale(${S})`}>
+                                    <text x="960" y={currentTheme.titleSize === '40px' ? 100 : 140} textAnchor="middle" className="font-main-title">{data.title}</text>
+
+                                    <g transform="translate(-40, -50)">
+                                        {/* STEP 5 */}
+                                        <g id="Layer_37">
+                                            <path fill={data.steps[0].fill} fillRule="evenodd" d="M500.46,379.33h19.17c-37.58.01-67.94-30.4-67.94-67.92v-2.91c0-37.52,29.25-67.94,65.32-67.94h1130.06v138.77H500.46" />
+                                            <path fill={data.steps[0].tabFill} fillRule="evenodd" d="M539.97,379.26c2.81-3.24,6.41-5.95,10.62-7.86,10.63-4.83,17.35-14.7,17.35-25.5v.19s0-86.73,0-86.73v.6c0-7.17,2.44-13.96,6.71-19.39h138.77c-4.27,5.43-6.71,12.23-6.71,19.39v-.6,86.73-.19c0,10.8-6.72,20.67-17.35,25.5-4.24,1.93-7.87,4.66-10.68,7.93" />
+                                            <polyline fill={`url(#fold-grad-${data.steps[0].id})`} points="1606.92 398.81 1606.92 378.63 1647.1 378.63" />
+
+                                            {data.steps[0].libraryIcon ? (
+                                                <g transform="translate(615, 305)">
+                                                    <g transform={`scale(${data.steps[0].iconScale || 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.steps[0].libraryIcon, data.steps[0].iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke="#000000" style={{ color: "#000000" }} />
+                                                </g>
+                                            ) : data.steps[0].icon ? (
+                                                <image href={data.steps[0].icon} x={615 - ((data.steps[0].iconScale || 3) * 12)} y={305 - ((data.steps[0].iconScale || 3) * 12)} width={(data.steps[0].iconScale || 3) * 24} height={(data.steps[0].iconScale || 3) * 24} preserveAspectRatio="xMidYMid meet" />
+                                            ) : (
+                                                <g transform="translate(10, 15)"><IconStep5 /></g>
+                                            )}
+
+                                            <text transform="translate(511.59 318.54)" className="font-step-number">{data.steps[0].number}</text>
+
+                                            <foreignObject x="749" y="255" width="850" height="120">
+                                                <div xmlns="http://www.w3.org/1999/xhtml" className="html-text-container">
+                                                    <div className="html-title">{data.steps[0].title}</div>
+                                                    <div className="html-desc">{data.steps[0].desc}</div>
+                                                </div>
+                                            </foreignObject>
+                                        </g>
+
+                                        {/* STEP 4 */}
+                                        <g id="Layer_36">
+                                            <path fill={data.steps[1].fill} fillRule="evenodd" d="M465.77,518.09h19.17c-37.58.01-67.94-30.4-67.94-67.92v-2.91c0-37.52,29.25-67.94,65.32-67.94h1124.75v138.77H465.77" />
+                                            <path fill={data.steps[1].tabFill} fillRule="evenodd" d="M505.28,518.02c2.81-3.24,6.41-5.95,10.62-7.86,10.63-4.83,17.35-14.7,17.35-25.5v.19s0-86.73,0-86.73v.6c0-7.17,2.44-13.96,6.71-19.39h138.77c-4.27,5.43-6.71,12.23-6.71,19.39v-.6,86.73-.19c0,10.8-6.72,20.67-17.35,25.5-4.24,1.93-7.87,4.66-10.68,7.93" />
+                                            <polygon fill={`url(#fold-grad-${data.steps[1].id})`} points="1607.43 518.09 1567.25 538.27 1567.25 518.09 1607.43 518.09" />
+
+                                            {data.steps[1].libraryIcon ? (
+                                                <g transform="translate(595, 435)">
+                                                    <g transform={`scale(${data.steps[1].iconScale || 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.steps[1].libraryIcon, data.steps[1].iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke="#000000" style={{ color: "#000000" }} />
+                                                </g>
+                                            ) : data.steps[1].icon ? (
+                                                <image href={data.steps[1].icon} x={595 - ((data.steps[1].iconScale || 3) * 12)} y={435 - ((data.steps[1].iconScale || 3) * 12)} width={(data.steps[1].iconScale || 3) * 24} height={(data.steps[1].iconScale || 3) * 24} preserveAspectRatio="xMidYMid meet" />
+                                            ) : (
+                                                <g transform="translate(10, 15)"><IconStep4 /></g>
+                                            )}
+
+                                            <text transform="translate(478.36 457.31)" className="font-step-number">{data.steps[1].number}</text>
+
+                                            <foreignObject x="710" y="390" width="850" height="120">
+                                                <div xmlns="http://www.w3.org/1999/xhtml" className="html-text-container">
+                                                    <div className="html-title">{data.steps[1].title}</div>
+                                                    <div className="html-desc">{data.steps[1].desc}</div>
+                                                </div>
+                                            </foreignObject>
+                                        </g>
+
+                                        {/* STEP 3 */}
+                                        <g id="Layer_35">
+                                            <path fill={data.steps[2].fill} fillRule="evenodd" d="M431.08,656.86h19.17c-37.58.01-67.94-30.4-67.94-67.92v-2.91c0-37.52,29.25-67.94,65.32-67.94h1119.44v138.77H431.08" />
+                                            <path fill={data.steps[2].tabFill} fillRule="evenodd" d="M470.44,656.79c2.81-3.24,6.41-5.95,10.62-7.86,10.63-4.83,17.35-14.7,17.35-25.5v.19s0-86.73,0-86.73v.6c0-7.17,2.44-13.96,6.71-19.39h138.77c-4.27,5.43-6.71,12.23-6.71,19.39v-.6,86.73-.19c0,10.8-6.72,20.67-17.35,25.5-4.24,1.93-7.87,4.66-10.68,7.93" />
+                                            <polygon fill={`url(#fold-grad-${data.steps[2].id})`} points="1567.25 656.86 1527.08 677.04 1527.08 656.86 1567.25 656.86" />
+
+                                            {data.steps[2].libraryIcon ? (
+                                                <g transform="translate(560, 575)">
+                                                    <g transform={`scale(${data.steps[2].iconScale || 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.steps[2].libraryIcon, data.steps[2].iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke="#000000" style={{ color: "#000000" }} />
+                                                </g>
+                                            ) : data.steps[2].icon ? (
+                                                <image href={data.steps[2].icon} x={560 - ((data.steps[2].iconScale || 3) * 12)} y={575 - ((data.steps[2].iconScale || 3) * 12)} width={(data.steps[2].iconScale || 3) * 24} height={(data.steps[2].iconScale || 3) * 24} preserveAspectRatio="xMidYMid meet" />
+                                            ) : (
+                                                <g transform="translate(10, 15)"><IconStep3 /></g>
+                                            )}
+
+                                            <text transform="translate(445.14 596.08)" className="font-step-number">{data.steps[2].number}</text>
+
+                                            <foreignObject x="676" y="530" width="850" height="120">
+                                                <div xmlns="http://www.w3.org/1999/xhtml" className="html-text-container">
+                                                    <div className="html-title">{data.steps[2].title}</div>
+                                                    <div className="html-desc">{data.steps[2].desc}</div>
+                                                </div>
+                                            </foreignObject>
+                                        </g>
+
+                                        {/* STEP 2 */}
+                                        <g id="Layer_34">
+                                            <path fill={data.steps[3].fill} fillRule="evenodd" d="M396.38,795.63h19.17c-37.58.01-67.94-30.4-67.94-67.92v-2.91c0-37.52,29.25-67.94,65.32-67.94h1114.14v138.77H396.38" />
+                                            <path fill={data.steps[3].tabFill} fillRule="evenodd" d="M435.79,795.56c2.81-3.24,6.41-5.95,10.62-7.86,10.63-4.83,17.35-14.7,17.35-25.5v.19s0-86.73,0-86.73v.6c0-7.17,2.44-13.96,6.71-19.39h138.77c-4.27,5.43-6.71,12.23-6.71,19.39v-.6,86.73-.19c0,10.8-6.72,20.67-17.35,25.5-4.24,1.93-7.87,4.66-10.68,7.93" />
+                                            <polygon fill={`url(#fold-grad-${data.steps[3].id})`} points="1527.08 795.63 1486.9 815.81 1486.9 795.63 1527.08 795.63" />
+
+                                            {data.steps[3].libraryIcon ? (
+                                                <g transform="translate(525, 715)">
+                                                    <g transform={`scale(${data.steps[3].iconScale || 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.steps[3].libraryIcon, data.steps[3].iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke="#000000" style={{ color: "#000000" }} />
+                                                </g>
+                                            ) : data.steps[3].icon ? (
+                                                <image href={data.steps[3].icon} x={525 - ((data.steps[3].iconScale || 3) * 12)} y={715 - ((data.steps[3].iconScale || 3) * 12)} width={(data.steps[3].iconScale || 3) * 24} height={(data.steps[3].iconScale || 3) * 24} preserveAspectRatio="xMidYMid meet" />
+                                            ) : (
+                                                <g transform="translate(10, 15)"><IconStep2 /></g>
+                                            )}
+
+                                            <text transform="translate(411.91 734.85)" className="font-step-number">{data.steps[3].number}</text>
+
+                                            <foreignObject x="640" y="670" width="850" height="120">
+                                                <div xmlns="http://www.w3.org/1999/xhtml" className="html-text-container">
+                                                    <div className="html-title">{data.steps[3].title}</div>
+                                                    <div className="html-desc">{data.steps[3].desc}</div>
+                                                </div>
+                                            </foreignObject>
+                                        </g>
+
+                                        {/* STEP 1 */}
+                                        <g id="Layer_33">
+                                            <path fill={data.steps[4].fill} fillRule="evenodd" d="M1487.08,866.46c0,37.52-30.42,67.94-67.94,67.94H390.86c-37.52,0-67.94-30.42-67.94-67.94v-2.92c0-37.49,30.42-67.91,67.94-67.91h1096.21v70.83" />
+                                            <path fill={data.steps[4].tabFill} fillRule="evenodd" d="M435.71,795.63c-4.27,5.43-6.71,12.23-6.71,19.39v-.6,53.48-.36c0,36.92,29.93,66.85,66.85,66.85h5.06c36.92,0,66.85-29.93,66.85-66.85v.36-53.48.6c0-7.17,2.44-13.96,6.71-19.39h-138.77Z" />
+
+                                            {data.steps[4].libraryIcon ? (
+                                                <g transform="translate(490, 855)">
+                                                    <g transform={`scale(${data.steps[4].iconScale || 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.steps[4].libraryIcon, data.steps[4].iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke="#000000" style={{ color: "#000000" }} />
+                                                </g>
+                                            ) : data.steps[4].icon ? (
+                                                <image href={data.steps[4].icon} x={490 - ((data.steps[4].iconScale || 3) * 12)} y={855 - ((data.steps[4].iconScale || 3) * 12)} width={(data.steps[4].iconScale || 3) * 24} height={(data.steps[4].iconScale || 3) * 24} preserveAspectRatio="xMidYMid meet" />
+                                            ) : (
+                                                <g transform="translate(10, 15)"><IconStep1 /></g>
+                                            )}
+
+                                            <text transform="translate(378.69 873.61)" className="font-step-number">{data.steps[4].number}</text>
+
+                                            <foreignObject x="605" y="810" width="850" height="120">
+                                                <div xmlns="http://www.w3.org/1999/xhtml" className="html-text-container">
+                                                    <div className="html-title">{data.steps[4].title}</div>
+                                                    <div className="html-desc">{data.steps[4].desc}</div>
+                                                </div>
+                                            </foreignObject>
+                                        </g>
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <IconModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSelect={handleLibraryIconSelect} />
+            </>);
+        }
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [filter, setFilter] = useState('');
+            if (!isOpen) return null;
+            const manifest = window.ICON_MANIFEST || {};
+            const keys = Object.keys(manifest).filter(k => k.toLowerCase().includes(filter.toLowerCase()));
+
+            return (
+                <div className="modal-overlay" style={{ display: 'flex' }}>
+                    <div className="modal-content">
+                        <div className="modal-header">
+                            <h3 className="font-bold text-lg text-white">Select Icon</h3>
+                            <button onClick={onClose} className="text-2xl font-bold text-gray-400 hover:text-white transition-colors">&times;</button>
+                        </div>
+                        <div className="modal-search">
+                            <input type="text" className="search-input" placeholder="Search icons..." value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus />
+                        </div>
+                        <div className="modal-body icon-grid">
+                            {keys.length > 0 ? keys.map(filename => (
+                                <div key={filename} className="icon-btn" onClick={() => onSelect(filename)}>
+                                    <div dangerouslySetInnerHTML={{ __html: window.ICON_MANIFEST[filename].replace('<svg', '<svg width="32" height="32" fill="white" stroke="white"') }} className="white-filter" />
+                                    <div className="icon-label">{filename.replace('.svg', '')}</div>
+                                </div>
+                            )) : (
+                                <div className="col-span-8 text-center text-gray-400 py-8">No icons found</div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

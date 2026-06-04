@@ -1,0 +1,686 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Precision Diagram Generator - Symmetrical</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+    <style>
+        body {
+            font-family: inherit;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .editor-container {
+            width: 30%;
+            height: 100vh;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            overflow-y: auto;
+            padding: 2rem;
+            z-index: 10;
+        }
+
+        .preview-container {
+            width: 70%;
+            height: 100vh;
+            background: #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .white-canva {
+            background: white;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transform-origin: center;
+            flex-shrink: 0;
+        }
+
+        /* --- ICON MODAL STYLES (DARK MODE) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background: #1e293b;
+            width: 800px;
+            max-height: 80vh;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            color: #f8fafc;
+            border: 1px solid #334155;
+        }
+
+        .modal-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e293b;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            background: #0f172a;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            background: #334155;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+        }
+
+        .icon-btn img {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+            filter: brightness(0) invert(1);
+            opacity: 0.9;
+        }
+
+        .icon-btn:hover img {
+            opacity: 1;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 500;
+        }
+
+        .icon-btn:hover .icon-label {
+            color: #ffffff;
+        }
+
+        .modal-search {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            background: #1e293b;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #334155;
+            color: #ffffff;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            background: #0f172a;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+        }
+
+        .search-input::placeholder {
+            color: #64748b;
+        }
+
+        .white-filter {
+            filter: brightness(0) invert(1);
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -4px;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 2px;
+        }
+    </style>
+    <script src="png_export.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const IconLayers = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const UploadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [searchTerm, setSearchTerm] = useState("");
+            if (!isOpen) return null;
+
+            const keys = Object.keys(window.ICON_MANIFEST || {}).filter(key =>
+                key.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+
+            return (
+                <div className="modal-overlay" style={{ display: 'flex' }} onClick={onClose}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 className="text-xl font-bold">Icon Library</h2>
+                            <button onClick={onClose} className="text-gray-400 hover:text-white text-2xl">&times;</button>
+                        </div>
+                        <div className="modal-search">
+                            <input
+                                type="text"
+                                placeholder="Search icons..."
+                                className="search-input"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                autoFocus
+                            />
+                        </div>
+                        <div className="modal-body">
+                            <div className="icon-grid">
+                                {keys.length > 0 ? keys.map(filename => (
+                                    <div key={filename} className="icon-btn" onClick={() => onSelect(filename)}>
+                                        <div dangerouslySetInnerHTML={{ __html: window.ICON_MANIFEST[filename].replace('<svg', '<svg width="32" height="32" fill="white" stroke="white"') }} className="white-filter" />
+                                        <div className="icon-label">{filename.replace('.svg', '')}</div>
+                                    </div>
+                                )) : (
+                                    <div className="col-span-full text-center text-gray-400 py-8">No icons found</div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const wrapText = (text, maxChars = 32) => {
+            if (!text) return [];
+            const segments = text.split(/\n/);
+            return segments.flatMap(segment => {
+                const words = segment.trim().split(' ');
+                let lines = [];
+                let currentLine = '';
+                words.forEach(word => {
+                    if ((currentLine + word).length <= maxChars) {
+                        currentLine += (currentLine ? ' ' : '') + word;
+                    } else {
+                        lines.push(currentLine);
+                        currentLine = word;
+                    }
+                });
+                lines.push(currentLine);
+                return lines;
+            });
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+            };
+
+            const [data, setData] = useState({
+                mainTitle: "What are Entities and Variables?",
+                left: { title: "Entities", icon: "https://img.icons8.com/ios-filled/100/2257ca/document.png", libraryIcon: null, iconScale: 1, iconStrokeWidth: 1.5, points: ["Pieces of information the bot extracts from user input", "Examples include names, locations, product types", "Help the bot understand the user"] },
+                right: { title: "Variables", icon: "https://img.icons8.com/ios-filled/100/0c275d/database.png", libraryIcon: null, iconScale: 1, iconStrokeWidth: 1.5, points: ["Storage spaces where extracted entity data is saved", "Act like digital memory for the bot", "Allow the bot to reuse information"] }
+            });
+
+            const [isIconPopupOpen, setIsIconPopupOpen] = useState(false);
+            const [activeSide, setActiveSide] = useState(null);
+            const [scale, setScale] = useState(0.4);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const scaleCanva = () => {
+                    if (containerRef.current) {
+                        const w = containerRef.current.offsetWidth - 100;
+                        const h = containerRef.current.offsetHeight - 100;
+                        // Use canvasSize so preview rescales when canvas size changes
+                        setScale(Math.max(0.1, Math.min(w / canvasSize.width, h / canvasSize.height)));
+                    }
+                };
+                scaleCanva();
+                window.addEventListener('resize', scaleCanva);
+                return () => window.removeEventListener('resize', scaleCanva);
+            }, [canvasSize]);
+
+            const openIconLibrary = (side) => {
+                setActiveSide(side);
+                setIsIconPopupOpen(true);
+            };
+
+            const handleLibraryIconSelect = (filename) => {
+                const rawContent = window.ICON_MANIFEST[filename];
+                if (!rawContent) return;
+
+                const processed = rawContent
+                    .replace(/<\?xml.*\?>/gi, '')
+                    .replace(/<!DOCTYPE.*>/gi, '')
+                    .replace(/fill="(?!none)[^"]*"/g, 'fill="none"')
+                    .replace(/stroke="[^"]*"/g, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/g, '')
+                    .replace(/width="[^"]*"/gi, '')
+                    .replace(/height="[^"]*"/gi, '')
+                    .replace('<svg', '<svg width="24" height="24"');
+
+                setData({
+                    ...data,
+                    [activeSide]: { ...data[activeSide], libraryIcon: processed, icon: null }
+                });
+                setIsIconPopupOpen(false);
+            };
+
+            const handleIconUpload = (side, e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const isSVG = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
+                const reader = new FileReader();
+                reader.onload = (f) => {
+                    if (isSVG) {
+                        let svgText = f.target.result;
+                        const vbMatch = svgText.match(/viewBox="([^"]*)"/i);
+                        const wMatch = svgText.match(/\bwidth="([^"px%]*)"/i);
+                        const hMatch = svgText.match(/\bheight="([^"px%]*)"/i);
+                        let viewBox = '';
+                        if (vbMatch) { viewBox = `viewBox="${vbMatch[1]}"`; }
+                        else if (wMatch && hMatch) { viewBox = `viewBox="0 0 ${parseFloat(wMatch[1]) || 24} ${parseFloat(hMatch[1]) || 24}"`; }
+                        else { viewBox = 'viewBox="0 0 24 24"'; }
+                        svgText = svgText.replace(/\bwidth="[^"]*"/gi, '').replace(/\bheight="[^"]*"/gi, '');
+                        svgText = svgText.replace('<svg', `<svg width="24" height="24" ${viewBox} fill="currentColor"`);
+                        setData({ ...data, [side]: { ...data[side], icon: svgText, libraryIcon: null } });
+                    } else {
+                        setData({ ...data, [side]: { ...data[side], icon: f.target.result, libraryIcon: null } });
+                    }
+                };
+                if (isSVG) { reader.readAsText(file); } else { reader.readAsDataURL(file); }
+            };
+
+            const resetIcon = (side) => {
+                setData({
+                    ...data,
+                    [side]: { ...data[side], icon: null, libraryIcon: null }
+                });
+            };
+
+            const addPoint = (side, index) => {
+                if (data[side].points.length >= 3) return;
+                const nextPoints = [...data[side].points];
+                nextPoints.splice(index + 1, 0, "New information point...");
+                setData({ ...data, [side]: { ...data[side], points: nextPoints } });
+            };
+
+            const removePoint = (side, index) => {
+                if (data[side].points.length <= 1) return;
+                const nextPoints = data[side].points.filter((_, i) => i !== index);
+                setData({ ...data, [side]: { ...data[side], points: nextPoints } });
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('diagram-svg');
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'precision_diagram.png';
+                    a.click();
+                });
+            };
+
+            const handleExport = () => {
+                const svgElement = document.getElementById('diagram-svg').cloneNode(true);
+                let defs = svgElement.querySelector('defs');
+                if (!defs) {
+                    defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+                    svgElement.insertBefore(defs, svgElement.firstChild);
+                }
+                const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl}');
+                    .title-text { font-family: ${currentTheme.fontFamily}; font-size: ${styleMode === 'CMU' ? '90px' : '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; font-weight: 600; }
+                    .box-header { font-family: ${currentTheme.fontFamily}; font-size: 40px; fill: #ffffff; font-weight: 600; }
+                    .box-body { font-family: ${currentTheme.fontFamily}; font-size: 33px; fill: #ffffff; font-weight: 400; }
+                    .vs-circle { fill: #f7ca56; stroke: #866c2b; stroke-width: 1px; }
+                    .vs-text { font-family: ${currentTheme.fontFamily}; font-size: 61px; fill: ${currentTheme.colors.primary}; font-weight: 600; }
+                `;
+                defs.appendChild(style);
+
+                svgElement.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+                svgElement.setAttribute("width", canvasSize.width);
+                svgElement.setAttribute("height", canvasSize.height);
+                const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>' + svgElement.outerHTML], { type: 'image/svg+xml' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = 'precision-diagram.svg'; a.click();
+            };
+
+            const SVG_CONTENT = (
+                <svg id="diagram-svg" viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`} className="w-full h-full bg-white">
+                    <defs>
+                        <style>{`
+                            @import url('${currentTheme.fontUrl}');
+                            .title-text { font-family: ${currentTheme.fontFamily}; font-size: ${styleMode === 'CMU' ? '90px' : '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; font-weight: 600; }
+                            .box-header { font-family: ${currentTheme.fontFamily}; font-size: 40px; fill: #ffffff; font-weight: 600; }
+                            .box-body { font-family: ${currentTheme.fontFamily}; font-size: 33px; fill: #ffffff; font-weight: 400; }
+                            .vs-circle { fill: #f7ca56; stroke: #866c2b; stroke-width: 1px; }
+                            .vs-text { font-family: ${currentTheme.fontFamily}; font-size: 61px; fill: ${currentTheme.colors.primary}; font-weight: 600; }
+                        `}</style>
+                    </defs>
+                    <rect width={canvasSize.width} height={canvasSize.height} fill="#ffffff" />
+
+                    {/* All design content lives at original 1920x1080 coords, scaled to fit canvas */}
+                    <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                        <text x="960" y="150" textAnchor="middle" className="title-text">{data.mainTitle}</text>
+                        <g transform="translate(0, 110)">
+                            <g id="LeftBox">
+                                <path fill={currentTheme.colors.primary} d="M945,300 v191.4 a102,102 0 0 0 0,204.4 v191.4 c0,20 -16.4,36.4 -36.4,36.4 H250 c-20,0 -36.4,-16.4 -36.4,-36.4 V300 c0,-20 16.4,-36.4 36.4,-36.4 h658.6 C928.6,263.6 945,280 945,300 z" />
+                                <circle cx="580" cy="245" r="92" fill="#ffffff" />
+                                <circle cx="580" cy="245" r="77" fill="none" stroke={currentTheme.colors.primary} strokeWidth="10" />
+                                <g transform="translate(580, 245)">
+                                    {data.left.libraryIcon ? (
+                                        <g transform={`scale(${data.left.iconScale || 1}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.left.libraryIcon, data.left.iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke={currentTheme.colors.primary} />
+                                    ) : data.left.icon ? (
+                                        data.left.icon.startsWith('<') ? (
+                                            <g transform={`scale(${data.left.iconScale || 1}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.left.icon, data.left.iconStrokeWidth || iconStrokeWidth) }} fill="currentColor" stroke={currentTheme.colors.primary} />
+                                        ) : (
+                                            <image href={data.left.icon} x="-55" y="-55" width="110" height="110" transform={`scale(${data.left.iconScale || 1})`} style={{ transformOrigin: '0 0' }} />
+                                        )
+                                    ) : (
+                                        <circle r="40" fill="#e2e8f0" />
+                                    )}
+                                </g>
+                                <text x="280" y="440" className="box-header">{data.left.title}</text>
+                                {data.left.points.map((p, i) => (
+                                    <text key={i} x="280" y={510 + (i * 125)} className="box-body">
+                                        {wrapText(p, 34).map((line, li) => <tspan key={li} x="280" dy={li === 0 ? 0 : "1.2em"}>{line}</tspan>)}
+                                    </text>
+                                ))}
+                            </g>
+                            <g id="RightBox">
+                                <path fill={currentTheme.colors.secondary} d="M975,300 v191.4 a102,102 0 0 1 0,204.4 v191.4 c0,20 16.4,36.4 36.4,36.4 h658.6 c20,0 36.4,-16.4 36.4,-36.4 V300 c0,-20 -16.4,-36.4 -36.4,-36.4 H1011.4 C991.4,263.6 975,280 975,300 z" />
+                                <circle cx="1340" cy="245" r="92" fill="#ffffff" />
+                                <circle cx="1340" cy="245" r="77" fill="none" stroke={currentTheme.colors.secondary} strokeWidth="10" />
+                                <g transform="translate(1340, 245)">
+                                    {data.right.libraryIcon ? (
+                                        <g transform={`scale(${data.right.iconScale || 1}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.right.libraryIcon, data.right.iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke={currentTheme.colors.secondary} />
+                                    ) : data.right.icon ? (
+                                        data.right.icon.startsWith('<') ? (
+                                            <g transform={`scale(${data.right.iconScale || 1}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.right.icon, data.right.iconStrokeWidth || iconStrokeWidth) }} fill="currentColor" stroke={currentTheme.colors.secondary} />
+                                        ) : (
+                                            <image href={data.right.icon} x="-55" y="-55" width="110" height="110" transform={`scale(${data.right.iconScale || 1})`} style={{ transformOrigin: '0 0' }} />
+                                        )
+                                    ) : (
+                                        <circle r="40" fill="#e2e8f0" />
+                                    )}
+                                </g>
+                                <text x="1120" y="440" className="box-header">{data.right.title}</text>
+                                {data.right.points.map((p, i) => (
+                                    <text key={i} x="1120" y={510 + (i * 125)} className="box-body">
+                                        {wrapText(p, 32).map((line, li) => <tspan key={li} x="1120" dy={li === 0 ? 0 : "1.2em"}>{line}</tspan>)}
+                                    </text>
+                                ))}
+                            </g>
+                            <g id="Hub">
+                                <circle cx="960" cy="593" r="115" fill="#ffffff" />
+                                <circle cx="960" cy="593" r="102" className="vs-circle" />
+                                <text x="960" y="614" textAnchor="middle" className="vs-text">VS</text>
+                            </g>
+                        </g>
+                    </g>
+                </svg>
+            );
+
+            const SectionUI = ({ side }) => {
+                const sideColor = side === 'left' ? currentTheme.colors.primary : currentTheme.colors.secondary;
+                return (
+                    <div className={`p-4 rounded-xl border mb-6 ${side === 'left' ? 'bg-blue-50 border-blue-100' : 'bg-slate-50 border-slate-200'}`}>
+                        <div className="flex justify-between items-center mb-3">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{side} Header</label>
+                        </div>
+                        <input value={data[side].title} onChange={e => setData({ ...data, [side]: { ...data[side], title: e.target.value } })} className="w-full p-2 border rounded font-bold text-xs mb-4" />
+
+                        {(data[side].libraryIcon || data[side].icon) ? (
+                            <div className="space-y-3 mb-4">
+                                <div className="flex items-center gap-3 bg-white p-2 rounded-lg border border-slate-200">
+                                    <div className="w-10 h-10 border rounded flex items-center justify-center p-1.5 bg-slate-50 overflow-hidden" style={{ color: sideColor }}>
+                                        {data[side].libraryIcon ? (
+                                            <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(data[side].libraryIcon, data[side].iconStrokeWidth || iconStrokeWidth) }} className="w-full h-full" />
+                                        ) : data[side].icon && data[side].icon.startsWith('<') ? (
+                                            <div dangerouslySetInnerHTML={{ __html: data[side].icon }} className="w-full h-full" style={{ color: sideColor }} />
+                                        ) : (
+                                            <img src={data[side].icon} className="w-full h-full object-contain" />
+                                        )}
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <button onClick={() => openIconLibrary(side)} className="text-[10px] text-blue-500 hover:underline font-bold uppercase transition text-left">Change</button>
+                                        <button onClick={() => resetIcon(side)} className="text-[10px] text-red-500 hover:underline font-bold uppercase transition text-left">Remove</button>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-3 px-1">
+                                    <label className="text-[10px] text-gray-400 font-bold uppercase">Scale</label>
+                                    <input
+                                        type="range"
+                                        min="0.5" max="3" step="0.1"
+                                        value={data[side].iconScale || 1}
+                                        onChange={(e) => setData({ ...data, [side]: { ...data[side], iconScale: parseFloat(e.target.value) } })}
+                                        className="flex-1 h-1 accent-blue-600"
+                                    />
+                                    <span className="text-[10px] text-gray-500 w-8">{(data[side].iconScale || 1).toFixed(1)}x</span>
+                                </div>
+                                <div className="flex items-center gap-3 px-1" style={{ marginTop: '4px' }}>
+                                    <label className="text-[10px] text-gray-400 font-bold uppercase" style={{ minWidth: '36px' }}>Stroke</label>
+                                    <input type="range" min="0.5" max="6" step="0.5" value={data[side].iconStrokeWidth || 1.5} onChange={(e) => setData({ ...data, [side]: { ...data[side], iconStrokeWidth: parseFloat(e.target.value) } })} className="flex-1 h-1 accent-blue-500" />
+                                    <span className="text-[10px] text-gray-500 w-8">{data[side].iconStrokeWidth || 1.5}</span>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex gap-2 mb-4">
+                                <button
+                                    onClick={() => openIconLibrary(side)}
+                                    className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-1.5 rounded-lg font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1.5 uppercase tracking-wider"
+                                >
+                                    <IconLayers /> Library
+                                </button>
+                                <label className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-1.5 rounded-lg font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1.5 uppercase tracking-wider cursor-pointer">
+                                    <UploadIcon /> Upload
+                                    <input type="file" className="hidden" accept="image/*" onChange={(e) => handleIconUpload(side, e)} />
+                                </label>
+                            </div>
+                        )}
+
+                        {data[side].points.map((p, i) => (
+                            <div key={i} className="flex gap-1 items-start mb-2">
+                                <textarea value={p} onChange={e => {
+                                    const next = [...data[side].points]; next[i] = e.target.value;
+                                    setData({ ...data, [side]: { ...data[side], points: next } });
+                                }} className="flex-1 p-2 border rounded text-[11px] h-12 resize-none leading-tight shadow-sm" />
+                                <div className="flex flex-col gap-1">
+                                    {data[side].points.length < 3 && <button onClick={() => addPoint(side, i)} className="bg-blue-600 hover:bg-blue-700 text-white w-5 h-5 rounded text-[10px] shadow-sm">+</button>}
+                                    {data[side].points.length > 1 && <button onClick={() => removePoint(side, i)} className="bg-red-500 hover:bg-red-600 text-white w-5 h-5 rounded text-[10px] shadow-sm">×</button>}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                );
+            };
+
+            return (
+                <div className="flex w-screen h-screen">
+                    <IconModal isOpen={isIconPopupOpen} onClose={() => setIsIconPopupOpen(false)} onSelect={handleLibraryIconSelect} />
+                    <aside className="editor-container hide-scrollbar">
+                        <h1 className="text-2xl font-bold mb-6 border-b pb-2 text-blue-900 italic tracking-tighter uppercase">Precision Editor</h1>
+
+                        {/* Canvas Size Selection */}
+                        <div className="mt-4 mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1920 x 1080
+                                </button>
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1024 x 720
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Style Palette Selection */}
+                        <div className="mt-4 mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                            <div className="flex gap-2">
+                                {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                    <button
+                                        key={mode}
+                                        onClick={() => applyThemePalette(mode)}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-6">
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Main Title</label>
+                                <input value={data.mainTitle} onChange={e => setData({ ...data, mainTitle: e.target.value })} className="w-full p-3 border rounded-lg font-semibold text-sm shadow-sm" />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div style={{ marginTop: '8px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Icon Stroke Width</label>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <input type="range" min="0.5" max="8" step="0.5" value={iconStrokeWidth} onChange={e => setIconStrokeWidth(parseFloat(e.target.value))} style={{ flex: 1, accentColor: '#3b82f6' }} />
+                                        <span style={{ fontSize: '11px', color: '#64748b', minWidth: '36px' }}>{iconStrokeWidth}px</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <SectionUI side="left" />
+                            <SectionUI side="right" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExport} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-5 rounded-2xl transition-all shadow-lg active:scale-95 uppercase tracking-widest text-[10px]">SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-5 rounded-2xl transition-all shadow-lg active:scale-95 uppercase tracking-widest text-[10px]">PNG</button>
+                        </div>
+                    </aside>
+                    <main className="preview-container" ref={containerRef}>
+                        <div className="white-canva" style={{ width: canvasSize.width, height: canvasSize.height, transform: `scale(${scale})` }}>
+                            {SVG_CONTENT}
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

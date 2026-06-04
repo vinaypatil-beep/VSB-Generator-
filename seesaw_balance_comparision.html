@@ -1,0 +1,1287 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Seesaw Balance Comparison Generator</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="icons/manifest.js"></script>
+
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap">
+    <script src="js/design_system.js"></script>
+
+    <style>
+        :root {
+            --primary-bg: #f3f4f6;
+            --panel-bg: #ffffff;
+            --brand-blue: #0056D2;
+            --text-black: #1f1f1f;
+        }
+
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f1f5f9;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            color: #1e293b;
+            overflow: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .controls-panel {
+            width: 420px;
+            background: var(--panel-bg);
+            padding: 30px;
+            overflow-y: auto;
+            border-right: 1px solid #e5e7eb;
+            box-shadow: 4px 0 15px rgba(0, 0, 0, 0.03);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 20;
+            flex-shrink: 0;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--brand-blue);
+            font-weight: 700;
+        }
+
+        .section-header {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+            margin-top: 5px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #334155;
+        }
+
+        input,
+        select,
+        textarea {
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-family: 'Source Sans Pro', sans-serif;
+            font-size: 15px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--brand-blue);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        /* ── NEW: Canvas Size Toggle ── */
+        .canvas-size-toggle {
+            display: flex;
+            gap: 8px;
+        }
+
+        .canvas-size-btn {
+            flex: 1;
+            padding: 8px 10px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            background: white;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .canvas-size-btn:hover {
+            border-color: #93c5fd;
+        }
+
+        .canvas-size-btn.active {
+            background: #4f46e5;
+            border-color: #4f46e5;
+            color: white;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.3);
+        }
+
+        .color-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .color-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .swatch-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .swatch {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.1s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .swatch:hover {
+            transform: scale(1.1);
+        }
+
+        .swatch.active {
+            border-color: #334155;
+            transform: scale(1.15);
+            box-shadow: 0 0 0 2px white, 0 0 0 4px #0056D2;
+        }
+
+        .item-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .item-row {
+            background: #f8fafc;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .item-inputs {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        input[type="file"] {
+            font-size: 12px;
+            padding: 4px;
+        }
+
+        button.download-btn {
+            background-color: var(--brand-blue);
+            color: white;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            border: none;
+            margin-top: auto;
+            padding: 16px;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0, 86, 210, 0.25);
+        }
+
+        button.download-btn:hover {
+            background-color: #0041a3;
+        }
+
+        .preview-panel {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 30px 30px;
+            padding: 40px;
+            overflow: auto;
+        }
+
+        svg {
+            filter: drop-shadow(0 20px 50px rgba(0, 0, 0, 0.1));
+            background: white;
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            width: 800px;
+            max-height: 80vh;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .modal-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f9fafb;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+        }
+
+        .icon-btn {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .icon-btn img,
+        .icon-btn svg {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+        }
+
+        .icon-btn:hover svg {
+            stroke: #2563eb;
+        }
+
+        .icon-label {
+            font-size: 10px;
+            color: #64748b;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .modal-search {
+            padding: 15px 20px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+
+        .icon-controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 5px;
+        }
+
+        .btn-small {
+            flex: 1;
+            padding: 6px;
+            font-size: 11px;
+            border: 1px dashed #cbd5e1;
+            background: none;
+            color: #64748b;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .btn-small:hover {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .btn-remove {
+            color: #ef4444;
+            font-size: 11px;
+            text-decoration: underline;
+            border: none;
+            background: none;
+            cursor: pointer;
+            padding: 0;
+            margin-left: auto;
+        }
+
+        .scale-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .scale-slider {
+            flex: 1;
+            height: 4px;
+        }
+    </style>
+    <script src="png_export.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+
+    <div class="controls-panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+            <h2 id="app-title">Seesaw Comparison</h2>
+            <div id="style-switcher"
+                style="display: flex; gap: 4px; background: #f1f5f9; padding: 4px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                <button onclick="applyStyle('COURSERA')" id="btn-coursera"
+                    style="padding: 4px 8px; font-size: 10px; font-weight: 800; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s;">COURSERA</button>
+                <button onclick="applyStyle('CSP')" id="btn-csp"
+                    style="padding: 4px 8px; font-size: 10px; font-weight: 800; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s;">CSP</button>
+                <button onclick="applyStyle('CMU')" id="btn-cmu"
+                    style="padding: 4px 8px; font-size: 10px; font-weight: 800; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s;">CMU</button><button
+                    onclick="applyStyle('UMGC')" id="btn-umgc"
+                    style="padding: 4px 8px; font-size: 10px; font-weight: 800; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s;">UMGC</button>
+                <button onclick="applyStyle('STEVENS')" id="btn-stevens"
+                    style="padding: 4px 8px; font-size: 10px; font-weight: 800; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s;">STEVENS</button>
+            </div>
+        </div>
+
+        <!-- ── NEW: Canvas Size Toggle ── -->
+        <div class="control-group">
+            <label
+                style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800;">Canvas
+                Size</label>
+            <div class="canvas-size-toggle">
+                <button class="canvas-size-btn active" id="size-1920"
+                    onclick="setCanvasSize('1920x1080')">1920×1080</button>
+                <button class="canvas-size-btn" id="size-1024" onclick="setCanvasSize('1024x720')">1024×720</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Main Title</label>
+            <textarea id="mainTitle"
+                oninput="renderDiagram()">Transitioning from Player to Coach in Leadership</textarea>
+            <label style="margin-top:6px;">Title Color</label>
+            <div id="titleColorContainer" class="swatch-container"></div>
+        </div>
+
+        <div class="section-header">Scale Design</div>
+        <div class="color-row">
+            <div class="color-col">
+                <label>Beam</label>
+                <div id="beamColorContainer" class="swatch-container"></div>
+            </div>
+            <div class="color-col">
+                <label>Fulcrum</label>
+                <div id="fulcrumColorContainer" class="swatch-container"></div>
+            </div>
+        </div>
+
+        <div class="section-header">Left Side</div>
+        <div class="control-group">
+            <label>Label</label>
+            <input type="text" id="leftLabel" value="First-Line Manager" oninput="renderDiagram()">
+        </div>
+        <div class="control-group">
+            <label>Icon Color</label>
+            <div id="leftColorContainer" class="swatch-container"></div>
+        </div>
+        <div id="leftItemsContainer" class="item-list"></div>
+
+        <div class="section-header">Right Side</div>
+        <div class="control-group">
+            <label>Label</label>
+            <input type="text" id="rightLabel" value="Second-Line Leader" oninput="renderDiagram()">
+        </div>
+        <div class="control-group">
+            <label>Icon Color</label>
+            <div id="rightColorContainer" class="swatch-container"></div>
+        </div>
+        <div id="rightItemsContainer" class="item-list"></div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto;">
+            <button class="download-btn" onclick="downloadSVG()">SVG</button>
+            <button class="download-btn" style="background:#334155;" onclick="downloadPNG()">PNG</button>
+        </div>
+    </div>
+
+    <div class="preview-panel">
+        <svg id="balanceSvg" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+        </svg>
+    </div>
+
+    <div id="iconModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Select Icon</h3>
+                <button onclick="closeIconModal()"
+                    style="border:none;background:none;cursor:pointer;font-size:24px;">&times;</button>
+            </div>
+            <div class="modal-search">
+                <input type="text" id="iconSearchInput" class="search-input" placeholder="Search icons..."
+                    oninput="renderIconGrid(this.value)">
+            </div>
+            <div id="iconGrid" class="modal-body icon-grid"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- STATE MANAGEMENT ---
+        let styleMode = 'COURSERA';
+        const getTheme = () => window.DESIGN_THEMES[styleMode];
+
+        // ── NEW: Canvas size presets ──
+        const CANVAS_SIZES = {
+            '1920x1080': { width: 1920, height: 1080 },
+            '1024x720': { width: 1024, height: 720 },
+        };
+        let canvasSizeKey = '1920x1080';
+        let CANVAS_W = CANVAS_SIZES[canvasSizeKey].width;
+        let CANVAS_H = CANVAS_SIZES[canvasSizeKey].height;
+        let S = CANVAS_W / 1920;                  // uniform scale
+        let CONTENT_OFFSET_Y = (CANVAS_H - 1080 * S) / 2;  // vertical centering
+
+        function setCanvasSize(key) {
+            canvasSizeKey = key;
+            CANVAS_W = CANVAS_SIZES[key].width;
+            CANVAS_H = CANVAS_SIZES[key].height;
+            S = CANVAS_W / 1920;
+            CONTENT_OFFSET_Y = (CANVAS_H - 1080 * S) / 2;
+
+            // Update SVG dimensions and viewBox
+            const svg = document.getElementById('balanceSvg');
+            svg.setAttribute('width', CANVAS_W);
+            svg.setAttribute('height', CANVAS_H);
+            svg.setAttribute('viewBox', `0 0 ${CANVAS_W} ${CANVAS_H}`);
+
+            // Update button active states
+            document.getElementById('size-1920').classList.toggle('active', key === '1920x1080');
+            document.getElementById('size-1024').classList.toggle('active', key === '1024x720');
+
+            renderDiagram();
+        }
+
+        function applyStyle(mode) {
+            styleMode = mode;
+            const theme = getTheme();
+
+            document.getElementById('btn-coursera').style.background = mode === 'COURSERA' ? '#003055' : 'transparent';
+            document.getElementById('btn-coursera').style.color = mode === 'COURSERA' ? 'white' : '#64748b';
+            document.getElementById('btn-csp').style.background = mode === 'CSP' ? '#003055' : 'transparent';
+            document.getElementById('btn-csp').style.color = mode === 'CSP' ? 'white' : '#64748b';
+            document.getElementById('btn-cmu').style.background = mode === 'CMU' ? '#6A0032' : 'transparent';
+            document.getElementById('btn-cmu').style.color = mode === 'CMU' ? 'white' : '#64748b';
+            document.getElementById('btn-umgc').style.background = mode === 'UMGC' ? '#003055' : 'transparent';
+            document.getElementById('btn-umgc').style.color = mode === 'UMGC' ? 'white' : '#64748b';
+            document.getElementById('btn-stevens').style.background = mode === 'STEVENS' ? '#A32638' : 'transparent';
+            document.getElementById('btn-stevens').style.color = mode === 'STEVENS' ? 'white' : '#64748b';
+
+            document.getElementById('app-title').style.color = theme.colors.primary;
+
+            if (mode === 'CSP') {
+                config.beamColor = "#1A496D";
+                config.fulcrumColor = "#e6b222";
+                leftData.color = "#003055";
+                rightData.color = "#1A496D";
+            } else if (mode === 'UMGC') {
+                config.beamColor = "#DA1A32";
+                config.fulcrumColor = "#FDBF38";
+                leftData.color = "#008484";
+                rightData.color = "#DA1A32";
+            } else if (mode === 'CMU') {
+                config.beamColor = "#07272D";
+                config.fulcrumColor = "#FFC82E";
+                leftData.color = "#6A0032";
+                rightData.color = "#07272D";
+            } else if (mode === 'STEVENS') {
+                config.beamColor = "#A32638";
+                config.fulcrumColor = "#A32638";
+                leftData.color = "#A32638";
+                rightData.color = "#A32638";
+                config.titleColor = "#A32638";
+            } else {
+                config.beamColor = "#ff80e7";
+                config.fulcrumColor = "#ffc936";
+                leftData.color = "#3488fb";
+                rightData.color = "#0056D2";
+                config.titleColor = "#0056D2";
+            }
+
+            if (mode === 'CSP') config.titleColor = "#000000";
+            else if (mode === 'UMGC') config.titleColor = "#008484";
+            else if (mode === 'CMU') config.titleColor = "#6A0032";
+
+            initInputs();
+            renderDiagram();
+        }
+
+        const THEME_PALETTES = {
+            COURSERA: ["#0056D2", "#3f8dff", "#3488fb", "#0c275d", "#ffc936", "#ff80e7", "#404b61"],
+            CSP: ["#003055", "#1A496D", "#e6b222", "#bd0033", "#663366", "#f0f4f8"],
+            UMGC: ["#008484", "#DA1A32", "#FDBF38", "#0a3d5c", "#1a5276", "#310101"],
+            CMU: ["#6A0032", "#07272D", "#FFC82E", "#8DB9CA", "#4a0020", "#c8a200"],
+            STEVENS: ["#A32638", "#363D45", "#7F7F7F", "#E4E5E6", "#000000", "#ffffff"]
+        };
+        const getThemePalette = () => THEME_PALETTES[styleMode] || THEME_PALETTES.COURSERA;
+
+        // Design space constants (always reasoned in 1920×1080; rendered scaled)
+        const CENTER_X = 1920 / 2;
+        const BEAM_Y = 750;
+
+        let config = {
+            beamColor: "#ff80e7",
+            fulcrumColor: "#ffc936",
+            titleColor: "#0056D2"
+        };
+
+        const DEFAULT_ICON = `data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjIiIHk9IjciIHdpZHRoPSIyMCIgaGVpZ2h0PSIxNCIgcng9IjIiIHJ5PSIyIj48L3JlY3Q+PHBhdGggZD0iTTE2IDIxVjVhMiAyIDAgMCAwLTItMmgtNGEyIDIgMCAwIDAtMiAydjE2Ij48L3BhdGg+PC9zdmc+`;
+
+        let leftData = {
+            label: "First-Line Manager",
+            color: "#3488fb",
+            items: [
+                { text: "Direct Team Interaction", type: 'upload', iconSrc: null, libraryIcon: null, scale: 1, strokeWidth: 4, iconStrokeWidth: 1.5 },
+                { text: "Hands-On Task Management", type: 'upload', iconSrc: null, libraryIcon: null, scale: 1, strokeWidth: 4, iconStrokeWidth: 1.5 }
+            ]
+        };
+
+        let rightData = {
+            label: "Second-Line Leader",
+            color: "#0056D2",
+            items: [
+                { text: "Strategic System Oversight", type: 'upload', iconSrc: null, libraryIcon: null, scale: 1, strokeWidth: 4, iconStrokeWidth: 1.5 },
+                { text: "Coaching and Mentoring", type: 'upload', iconSrc: null, libraryIcon: null, scale: 1, strokeWidth: 4, iconStrokeWidth: 1.5 }
+            ]
+        };
+
+        let activeSelection = { side: null, index: null };
+
+        function openIconModal(side, index) {
+            activeSelection = { side, index };
+            document.getElementById('iconModal').style.display = 'flex';
+            document.getElementById('iconSearchInput').value = '';
+            document.getElementById('iconSearchInput').focus();
+            renderIconGrid('');
+        }
+
+        function closeIconModal() {
+            document.getElementById('iconModal').style.display = 'none';
+        }
+
+        function renderIconGrid(filter) {
+            const container = document.getElementById('iconGrid');
+            container.innerHTML = '';
+
+            const manifest = window.ICON_MANIFEST || {};
+            const keys = Object.keys(manifest).filter(k => k.toLowerCase().includes(filter.toLowerCase()));
+
+            if (keys.length === 0) {
+                container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:20px;color:#999;">No icons found</div>';
+                return;
+            }
+
+            keys.forEach(filename => {
+                const btn = document.createElement('div');
+                btn.className = 'icon-btn';
+
+                const img = document.createElement('img');
+                img.src = `icons/${filename}`;
+                img.alt = filename;
+                img.style.maxWidth = '100%';
+                img.style.maxHeight = '100%';
+
+                const label = document.createElement('div');
+                label.className = 'icon-label';
+                label.textContent = filename.replace('.svg', '');
+
+                btn.appendChild(img);
+                btn.appendChild(label);
+                btn.onclick = () => selectLibraryIcon(filename);
+
+                container.appendChild(btn);
+            });
+        }
+
+        function selectLibraryIcon(filename) {
+            const { side, index } = activeSelection;
+            if (!side) return;
+
+            const data = side === 'left' ? leftData : rightData;
+            let rawContent = window.ICON_MANIFEST[filename];
+
+            let processed = rawContent
+                .replace(/width="[^"]*"/, '')
+                .replace(/height="[^"]*"/, '')
+                .replace(/fill="[^"]*"/g, 'fill="none"')
+                .replace(/stroke="[^"]*"/g, 'stroke="currentColor"')
+                .replace(/stroke-width="[^"]*"/g, '')
+                .replace('<svg', '<svg width="24" height="24"');
+
+            data.items[index].type = 'library';
+            data.items[index].libraryIcon = processed;
+            data.items[index].iconSrc = null;
+
+            closeIconModal();
+            renderDiagram();
+            renderInputList(side);
+        }
+
+        function renderDiagram() {
+            const svg = document.getElementById('balanceSvg');
+            svg.innerHTML = '';
+            svg.setAttribute('width', CANVAS_W);
+            svg.setAttribute('height', CANVAS_H);
+            svg.setAttribute('viewBox', `0 0 ${CANVAS_W} ${CANVAS_H}`);
+
+            const theme = getTheme();
+            const mainTitle = document.getElementById('mainTitle').value;
+            leftData.label = document.getElementById('leftLabel').value;
+            rightData.label = document.getElementById('rightLabel').value;
+
+            const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+            defs.appendChild(createShadowFilter("shadowLeft", leftData.color));
+            defs.appendChild(createShadowFilter("shadowRight", rightData.color));
+
+            // Fonts/sizes — set the design-space sizes; we scale geometry via <g>.
+            const titlePx = styleMode === 'CMU' ? 90 : styleMode === 'CSP' ? 40 : 96;
+            const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+            style.textContent = `
+                @import url('${theme.fontUrl}');
+                .title-text {
+                    font-family: ${theme.titleFontFamily || theme.fontFamily};
+                    font-weight: 700;
+                    font-size: ${titlePx}px;
+                    fill: ${config.titleColor};
+                }
+                .label-text {
+                    font-family: ${theme.fontFamily};
+                    font-weight: 700;
+                    font-size: 42px;
+                    fill: #1e293b;
+                }
+                .item-text {
+                    font-family: ${theme.fontFamily};
+                    font-weight: 600;
+                    font-size: 38px;
+                    fill: #334155;
+                }
+            `;
+            defs.appendChild(style);
+            svg.appendChild(defs);
+
+            // Full-canvas background
+            const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            bg.setAttribute("width", CANVAS_W);
+            bg.setAttribute("height", CANVAS_H);
+            bg.setAttribute("fill", "white");
+            svg.appendChild(bg);
+
+            // ── Everything below is authored in 1920×1080 design space and scaled to fit ──
+            const content = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            content.setAttribute("transform", `translate(0, ${CONTENT_OFFSET_Y}) scale(${S})`);
+            svg.appendChild(content);
+
+            // Title
+            renderTitle(content, mainTitle, theme);
+
+            // Fulcrum
+            const fulcrumH = 160;
+            const fulcrumW = 200;
+            const fulcrum = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+            const fTopX = CENTER_X;
+            const fTopY = BEAM_Y + 10;
+            const fBotY = BEAM_Y + fulcrumH;
+            fulcrum.setAttribute("points", `${fTopX},${fTopY} ${fTopX - fulcrumW / 2},${fBotY} ${fTopX + fulcrumW / 2},${fBotY}`);
+            fulcrum.setAttribute("fill", config.fulcrumColor);
+            fulcrum.setAttribute("stroke", shadeColor(config.fulcrumColor, -15));
+            fulcrum.setAttribute("stroke-width", "3");
+            fulcrum.setAttribute("stroke-linejoin", "round");
+            content.appendChild(fulcrum);
+
+            // Beam
+            const beamW = 1500;
+            const beamH = 20;
+            const beam = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            beam.setAttribute("x", CENTER_X - beamW / 2);
+            beam.setAttribute("y", BEAM_Y - beamH / 2);
+            beam.setAttribute("width", beamW);
+            beam.setAttribute("height", beamH);
+            beam.setAttribute("fill", "#fae8ff");
+            beam.setAttribute("stroke", config.beamColor);
+            beam.setAttribute("stroke-width", "4");
+            beam.setAttribute("rx", "10");
+            content.appendChild(beam);
+
+            // Labels
+            renderLabel(content, leftData.label, CENTER_X - 400, BEAM_Y + 100);
+            renderLabel(content, rightData.label, CENTER_X + 400, BEAM_Y + 100);
+
+            // Items
+            renderItems(content, leftData.items, leftData.color, CENTER_X - 400, BEAM_Y - 80, "url(#shadowLeft)", 'left');
+            renderItems(content, rightData.items, rightData.color, CENTER_X + 400, BEAM_Y - 80, "url(#shadowRight)", 'right');
+        }
+
+        function createShadowFilter(id, color) {
+            const filter = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+            filter.setAttribute("id", id);
+            filter.setAttribute("x", "-50%");
+            filter.setAttribute("y", "-50%");
+            filter.setAttribute("width", "200%");
+            filter.setAttribute("height", "200%");
+
+            const blur = document.createElementNS("http://www.w3.org/2000/svg", "feGaussianBlur");
+            blur.setAttribute("in", "SourceAlpha");
+            blur.setAttribute("stdDeviation", "6");
+            blur.setAttribute("result", "blur");
+            filter.appendChild(blur);
+
+            const flood = document.createElementNS("http://www.w3.org/2000/svg", "feFlood");
+            flood.setAttribute("flood-color", color);
+            flood.setAttribute("flood-opacity", "0.5");
+            flood.setAttribute("result", "color");
+            filter.appendChild(flood);
+
+            const composite = document.createElementNS("http://www.w3.org/2000/svg", "feComposite");
+            composite.setAttribute("in", "color");
+            composite.setAttribute("in2", "blur");
+            composite.setAttribute("operator", "in");
+            composite.setAttribute("result", "shadow");
+            filter.appendChild(composite);
+
+            const merge = document.createElementNS("http://www.w3.org/2000/svg", "feMerge");
+            const node1 = document.createElementNS("http://www.w3.org/2000/svg", "feMergeNode");
+            node1.setAttribute("in", "shadow");
+            const node2 = document.createElementNS("http://www.w3.org/2000/svg", "feMergeNode");
+            node2.setAttribute("in", "SourceGraphic");
+            merge.appendChild(node1);
+            merge.appendChild(node2);
+            filter.appendChild(merge);
+
+            return filter;
+        }
+
+        function renderTitle(parent, text, theme) {
+            const words = text.split(" ");
+            let line1 = text, line2 = "";
+
+            if (words.length > 5) {
+                const mid = Math.ceil(words.length / 2);
+                line1 = words.slice(0, mid).join(" ");
+                line2 = words.slice(mid).join(" ");
+            }
+
+            const textEl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            textEl.setAttribute("x", CENTER_X);
+            textEl.setAttribute("y", (styleMode === 'CSP') ? 100 : 200);
+            textEl.setAttribute("text-anchor", "middle");
+            textEl.setAttribute("class", "title-text");
+
+            if (line2) {
+                const t1 = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+                t1.textContent = line1;
+                t1.setAttribute("x", CENTER_X);
+                t1.setAttribute("dy", "0");
+
+                const t2 = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+                t2.textContent = line2;
+                t2.setAttribute("x", CENTER_X);
+                t2.setAttribute("dy", "110");
+
+                textEl.appendChild(t1);
+                textEl.appendChild(t2);
+            } else {
+                textEl.textContent = line1;
+            }
+            parent.appendChild(textEl);
+        }
+
+        function renderLabel(parent, text, x, y) {
+            const el = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            el.setAttribute("x", x);
+            el.setAttribute("y", y);
+            el.setAttribute("text-anchor", "middle");
+            el.setAttribute("class", "label-text");
+            el.textContent = text;
+            parent.appendChild(el);
+        }
+
+        function renderItems(parent, items, color, centerX, startY, filterUrl, side) {
+            const rowHeight = 180;
+            const totalH = items.length * rowHeight;
+            const topY = startY - totalH + 60;
+
+            const isRight = side === 'right';
+            const iconCx = centerX + (isRight ? 200 : -200);
+            const textX = centerX + (isRight ? 100 : -100);
+            const textAnchor = isRight ? 'end' : 'start';
+
+            items.forEach((item, i) => {
+                const y = topY + (i * rowHeight);
+                const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+
+                const circleR = 65;
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute("cx", iconCx);
+                circle.setAttribute("cy", y);
+                circle.setAttribute("r", circleR);
+                circle.setAttribute("fill", "white");
+                circle.setAttribute("stroke", color);
+                circle.setAttribute("stroke-width", item.strokeWidth || 4);
+                circle.setAttribute("filter", filterUrl);
+                g.appendChild(circle);
+
+                if (item.type === 'library' && item.libraryIcon) {
+                    const gIcon = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                    const baseScale = 2.8;
+                    const userScale = item.scale || 1;
+                    const totalScale = baseScale * userScale;
+
+                    gIcon.setAttribute("transform", `translate(${iconCx}, ${y}) scale(${totalScale})`);
+
+                    const gHub = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                    gHub.setAttribute("transform", "translate(-12, -12)");
+
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(item.libraryIcon, "image/svg+xml");
+                    const svgNode = doc.documentElement;
+
+                    svgNode.setAttribute("stroke", color);
+                    svgNode.setAttribute("fill", "none");
+
+                    const sw = item.iconStrokeWidth || 1.5;
+                    svgNode.querySelectorAll('style').forEach(s => s.remove());
+                    svgNode.querySelectorAll('path, circle, line, polyline, polygon, rect, ellipse, use').forEach(el => {
+                        el.removeAttribute('class');
+                        el.setAttribute('stroke-width', sw);
+                        el.setAttribute('vector-effect', 'non-scaling-stroke');
+                    });
+
+                    gHub.appendChild(svgNode);
+                    gIcon.appendChild(gHub);
+                    g.appendChild(gIcon);
+
+                } else if (item.iconSrc) {
+                    const img = document.createElementNS("http://www.w3.org/2000/svg", "image");
+                    img.setAttribute("x", iconCx - 35);
+                    img.setAttribute("y", y - 35);
+                    img.setAttribute("width", "70");
+                    img.setAttribute("height", "70");
+                    img.setAttribute("href", item.iconSrc);
+                    g.appendChild(img);
+                } else {
+                    const circlePlace = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    circlePlace.setAttribute("cx", iconCx);
+                    circlePlace.setAttribute("cy", y);
+                    circlePlace.setAttribute("r", "10");
+                    circlePlace.setAttribute("fill", "#ccc");
+                    g.appendChild(circlePlace);
+                }
+
+                const textEl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                textEl.setAttribute("x", textX);
+                textEl.setAttribute("y", y);
+                textEl.setAttribute("dominant-baseline", "middle");
+                textEl.setAttribute("text-anchor", textAnchor);
+                textEl.setAttribute("class", "item-text");
+
+                const words = item.text.split(" ");
+                let line1 = item.text, line2 = "";
+                if (words.length > 3) {
+                    const mid = Math.ceil(words.length / 2);
+                    line1 = words.slice(0, mid).join(" ");
+                    line2 = words.slice(mid).join(" ");
+                }
+
+                if (line2) {
+                    const t1 = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+                    t1.textContent = line1;
+                    t1.setAttribute("x", textX);
+                    t1.setAttribute("dy", "-20");
+                    const t2 = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+                    t2.textContent = line2;
+                    t2.setAttribute("x", textX);
+                    t2.setAttribute("dy", "50");
+                    textEl.appendChild(t1);
+                    textEl.appendChild(t2);
+                } else {
+                    textEl.textContent = line1;
+                }
+
+                g.appendChild(textEl);
+                parent.appendChild(g);
+            });
+        }
+
+        function createSwatchSelector(containerId, initialColor, callback) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = "";
+
+            getThemePalette().forEach(color => {
+                const div = document.createElement('div');
+                div.className = "swatch";
+                div.style.backgroundColor = color;
+                if (color.toLowerCase() === initialColor.toLowerCase()) {
+                    div.classList.add("active");
+                }
+
+                div.onclick = () => {
+                    Array.from(container.children).forEach(c => c.classList.remove("active"));
+                    div.classList.add("active");
+                    callback(color);
+                };
+
+                container.appendChild(div);
+            });
+        }
+
+        function initInputs() {
+            createSwatchSelector("titleColorContainer", config.titleColor, (c) => { config.titleColor = c; renderDiagram(); });
+            createSwatchSelector("beamColorContainer", config.beamColor, (c) => { config.beamColor = c; renderDiagram(); });
+            createSwatchSelector("fulcrumColorContainer", config.fulcrumColor, (c) => { config.fulcrumColor = c; renderDiagram(); });
+            createSwatchSelector("leftColorContainer", leftData.color, (c) => { leftData.color = c; renderDiagram(); });
+            createSwatchSelector("rightColorContainer", rightData.color, (c) => { rightData.color = c; renderDiagram(); });
+            renderInputList('left');
+            renderInputList('right');
+        }
+
+        function renderInputList(side) {
+            const container = document.getElementById(`${side}ItemsContainer`);
+            const data = side === 'left' ? leftData : rightData;
+
+            container.innerHTML = '';
+            data.items.forEach((item, index) => {
+                const row = document.createElement('div');
+                row.className = 'item-row';
+
+                const inputsDiv = document.createElement('div');
+                inputsDiv.className = 'item-inputs';
+
+                const textInput = document.createElement('input');
+                textInput.type = "text";
+                textInput.value = item.text;
+                textInput.placeholder = "Description";
+                textInput.oninput = (e) => updateItem(side, index, 'text', e.target.value);
+                inputsDiv.appendChild(textInput);
+
+                if (item.type === 'library' && item.libraryIcon) {
+                    const controls = document.createElement('div');
+                    controls.className = 'icon-controls';
+                    controls.style.alignItems = 'center';
+
+                    const preview = document.createElement('div');
+                    preview.style.width = '32px';
+                    preview.style.height = '32px';
+                    preview.style.border = '1px solid #ddd';
+                    preview.style.borderRadius = '4px';
+                    preview.style.display = 'flex';
+                    preview.style.justifyContent = 'center';
+                    preview.style.alignItems = 'center';
+                    preview.style.background = 'white';
+                    preview.style.color = '#333';
+                    preview.innerHTML = item.libraryIcon;
+
+                    const removeBtn = document.createElement('button');
+                    removeBtn.className = 'btn-remove';
+                    removeBtn.textContent = 'Remove';
+                    removeBtn.onclick = () => {
+                        item.type = 'upload';
+                        item.libraryIcon = null;
+                        renderInputList(side);
+                        renderDiagram();
+                    };
+
+                    controls.appendChild(preview);
+                    controls.appendChild(removeBtn);
+                    inputsDiv.appendChild(controls);
+
+                    const scaleDiv = document.createElement('div');
+                    scaleDiv.className = 'scale-control';
+
+                    const label = document.createElement('span');
+                    label.style.fontSize = '10px';
+                    label.style.fontWeight = 'bold';
+                    label.style.color = '#94a3b8';
+                    label.textContent = 'SIZE';
+
+                    const slider = document.createElement('input');
+                    slider.type = 'range';
+                    slider.className = 'scale-slider';
+                    slider.min = '0.5';
+                    slider.max = '3.0';
+                    slider.step = '0.1';
+                    slider.value = item.scale || 1;
+                    slider.oninput = (e) => updateItem(side, index, 'scale', parseFloat(e.target.value));
+
+                    const valDisplay = document.createElement('span');
+                    valDisplay.style.fontSize = '10px';
+                    valDisplay.style.color = '#64748b';
+                    valDisplay.style.minWidth = '24px';
+                    valDisplay.textContent = (item.scale || 1) + 'x';
+
+                    slider.addEventListener('input', (e) => valDisplay.textContent = e.target.value + 'x');
+
+                    scaleDiv.appendChild(label);
+                    scaleDiv.appendChild(slider);
+                    scaleDiv.appendChild(valDisplay);
+                    inputsDiv.appendChild(scaleDiv);
+
+                    const iconStrokeDiv = document.createElement('div');
+                    iconStrokeDiv.className = 'scale-control';
+
+                    const iconStrokeLabel = document.createElement('span');
+                    iconStrokeLabel.style.fontSize = '10px';
+                    iconStrokeLabel.style.fontWeight = 'bold';
+                    iconStrokeLabel.style.color = '#94a3b8';
+                    iconStrokeLabel.textContent = 'ICON STROKE';
+
+                    const iconStrokeSlider = document.createElement('input');
+                    iconStrokeSlider.type = 'range';
+                    iconStrokeSlider.className = 'scale-slider';
+                    iconStrokeSlider.min = '0.5';
+                    iconStrokeSlider.max = '6';
+                    iconStrokeSlider.step = '0.5';
+                    iconStrokeSlider.value = item.iconStrokeWidth || 1.5;
+                    iconStrokeSlider.oninput = (e) => updateItem(side, index, 'iconStrokeWidth', parseFloat(e.target.value));
+
+                    const iconStrokeVal = document.createElement('span');
+                    iconStrokeVal.style.fontSize = '10px';
+                    iconStrokeVal.style.color = '#64748b';
+                    iconStrokeVal.style.minWidth = '24px';
+                    iconStrokeVal.textContent = (item.iconStrokeWidth || 1.5) + 'px';
+                    iconStrokeSlider.addEventListener('input', (e) => iconStrokeVal.textContent = e.target.value + 'px');
+
+                    iconStrokeDiv.appendChild(iconStrokeLabel);
+                    iconStrokeDiv.appendChild(iconStrokeSlider);
+                    iconStrokeDiv.appendChild(iconStrokeVal);
+                    inputsDiv.appendChild(iconStrokeDiv);
+
+                } else if (item.type === 'custom' && item.iconSrc) {
+                    const fileInput = document.createElement('input');
+                    fileInput.type = "file";
+                    fileInput.accept = "image/*";
+                    fileInput.onchange = (e) => handleIconUpload(side, index, e.target.files[0]);
+                    inputsDiv.appendChild(fileInput);
+                } else {
+                    const controls = document.createElement('div');
+                    controls.className = 'icon-controls';
+
+                    const libBtn = document.createElement('button');
+                    libBtn.className = 'btn-small';
+                    libBtn.innerHTML = 'Library';
+                    libBtn.onclick = () => openIconModal(side, index);
+
+                    const upBtn = document.createElement('button');
+                    upBtn.className = 'btn-small';
+                    upBtn.innerHTML = 'Upload';
+                    upBtn.onclick = () => row.querySelector('input[type="file"]').click();
+
+                    const fileInput = document.createElement('input');
+                    fileInput.type = "file";
+                    fileInput.accept = "image/*";
+                    fileInput.style.display = 'none';
+                    fileInput.onchange = (e) => handleIconUpload(side, index, e.target.files[0]);
+
+                    controls.appendChild(libBtn);
+                    controls.appendChild(upBtn);
+                    controls.appendChild(fileInput);
+                    inputsDiv.appendChild(controls);
+                }
+
+                const strokeDiv = document.createElement('div');
+                strokeDiv.className = 'scale-control';
+
+                const strokeLabel = document.createElement('span');
+                strokeLabel.style.fontSize = '10px';
+                strokeLabel.style.fontWeight = 'bold';
+                strokeLabel.style.color = '#94a3b8';
+                strokeLabel.textContent = 'STROKE';
+
+                const strokeSlider = document.createElement('input');
+                strokeSlider.type = 'range';
+                strokeSlider.className = 'scale-slider';
+                strokeSlider.min = '1';
+                strokeSlider.max = '6';
+                strokeSlider.step = '1';
+                strokeSlider.value = item.strokeWidth || 4;
+                strokeSlider.oninput = (e) => updateItem(side, index, 'strokeWidth', parseInt(e.target.value));
+
+                const strokeVal = document.createElement('span');
+                strokeVal.style.fontSize = '10px';
+                strokeVal.style.color = '#64748b';
+                strokeVal.style.minWidth = '24px';
+                strokeVal.textContent = (item.strokeWidth || 4) + 'px';
+                strokeSlider.addEventListener('input', (e) => strokeVal.textContent = e.target.value + 'px');
+
+                strokeDiv.appendChild(strokeLabel);
+                strokeDiv.appendChild(strokeSlider);
+                strokeDiv.appendChild(strokeVal);
+                inputsDiv.appendChild(strokeDiv);
+
+                row.appendChild(inputsDiv);
+                container.appendChild(row);
+            });
+        }
+
+        function updateItem(side, index, field, value) {
+            const data = side === 'left' ? leftData : rightData;
+            data.items[index][field] = value;
+            renderDiagram();
+        }
+
+        function handleIconUpload(side, index, file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = side === 'left' ? leftData : rightData;
+                data.items[index].iconSrc = e.target.result;
+                data.items[index].type = 'custom';
+                data.items[index].libraryIcon = null;
+                renderDiagram();
+                renderInputList(side);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function shadeColor(color, percent) {
+            let R = parseInt(color.substring(1, 3), 16);
+            let G = parseInt(color.substring(3, 5), 16);
+            let B = parseInt(color.substring(5, 7), 16);
+            R = parseInt(R * (100 + percent) / 100);
+            G = parseInt(G * (100 + percent) / 100);
+            B = parseInt(B * (100 + percent) / 100);
+            R = (R < 255) ? R : 255; G = (G < 255) ? G : 255; B = (B < 255) ? B : 255;
+            let RR = ((R.toString(16).length == 1) ? "0" + R.toString(16) : R.toString(16));
+            let GG = ((G.toString(16).length == 1) ? "0" + G.toString(16) : G.toString(16));
+            let BB = ((B.toString(16).length == 1) ? "0" + B.toString(16) : B.toString(16));
+            return "#" + RR + GG + BB;
+        }
+
+        function downloadSVG() {
+            const svg = document.getElementById('balanceSvg');
+            const svgData = new XMLSerializer().serializeToString(svg);
+            const blob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `balance-scale-${CANVAS_W}x${CANVAS_H}.svg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function downloadPNG() {
+            const target = document.getElementById('balanceSvg');
+            const theme = getTheme();
+            const svgClone = target.cloneNode(true);
+
+            const titlePx = styleMode === 'CMU' ? 90 : styleMode === 'CSP' ? 40 : 96;
+            const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+            style.textContent = `
+                @import url('${theme.fontUrl}');
+                .title-text {
+                    font-family: ${theme.fontFamily};
+                    font-weight: 700;
+                    font-size: ${titlePx}px;
+                    fill: ${config.titleColor};
+                }
+                .label-text { font-family: ${theme.fontFamily}; font-weight: 700; font-size: 42px; fill: #1e293b; }
+                .item-text { font-family: ${theme.fontFamily}; font-weight: 600; font-size: 38px; fill: #334155; }
+            `;
+            svgClone.prepend(style);
+            svgClone.setAttribute('width', CANVAS_W);
+            svgClone.setAttribute('height', CANVAS_H);
+
+            const container = document.createElement('div');
+            container.style.position = 'absolute';
+            container.style.left = '-9999px';
+            container.appendChild(svgClone);
+            document.body.appendChild(container);
+
+            html2canvas(svgClone, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff'
+            }).then(canvas => {
+                document.body.removeChild(container);
+                const url = canvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `seesaw-balance-${CANVAS_W}x${CANVAS_H}.png`;
+                a.click();
+            });
+        }
+
+        initInputs();
+        applyStyle('COURSERA');
+    </script>
+</body>
+
+</html>

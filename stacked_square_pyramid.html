@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leadership Pyramid - Gap Fixed</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .canvas-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .drawing-board {
+            background: white;
+            box-shadow: 0 40px 80px -15px rgba(0, 0, 0, 0.3);
+            transform-origin: center;
+            position: absolute;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // ── NEW: Canvas size presets ──
+        const CANVAS_SIZES = {
+            '1920x1080': { width: 1920, height: 1080, label: '1920×1080' },
+            '1024x720': { width: 1024, height: 720, label: '1024×720' },
+        };
+
+        const App = () => {
+            // ── NEW: canvas size state ──
+            const [canvasSizeKey, setCanvasSizeKey] = useState('1920x1080');
+            const canvas = CANVAS_SIZES[canvasSizeKey];
+            const CANVAS_W = canvas.width;
+            const CANVAS_H = canvas.height;
+            const S = CANVAS_W / 1920;
+            const CONTENT_OFFSET_Y = (CANVAS_H - 1080 * S) / 2;
+
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+            };
+
+            const [data, setData] = useState({
+                mainTitle: "Tailoring Your Leadership Message",
+                headerText: "Effective Communication Strategy",
+                levels: [
+                    { id: 1, title: "Senior Leaders", desc: "Highlight business impact and alignment", w: 110, cy: 300, h: 110 },
+                    { id: 2, title: "Peers", desc: "Emphasize collaboration and problem-solving", w: 180, cy: 410, h: 110 },
+                    { id: 3, title: "Team", desc: "Focus on growth and collective wins", w: 250, cy: 520, h: 110 },
+                    { id: 4, title: "Leadership Perception", desc: "Shapes how others view your role", w: 320, cy: 630, h: 110 }
+                ]
+            });
+
+            const [previewScale, setPreviewScale] = useState(1);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = containerRef.current.offsetWidth - 80;
+                        const h = containerRef.current.offsetHeight - 80;
+                        setPreviewScale(Math.min(w / CANVAS_W, h / CANVAS_H));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                handleResize();
+                return () => window.removeEventListener('resize', handleResize);
+            }, [CANVAS_W, CANVAS_H]);
+
+            const wrapText = (text, maxChars) => {
+                const words = text.split(' ');
+                const lines = [];
+                let currentLine = words[0];
+                for (let i = 1; i < words.length; i++) {
+                    if ((currentLine + " " + words[i]).length < maxChars) currentLine += " " + words[i];
+                    else { lines.push(currentLine); currentLine = words[i]; }
+                }
+                lines.push(currentLine);
+                return lines;
+            };
+
+            const buildExportStyle = () => `
+                @import url('${currentTheme.fontUrl}');
+                .font-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 600; }
+                .font-reg { font-family: ${currentTheme.fontFamily}; font-weight: 400; }
+            `;
+
+            const handleExportSVG = () => {
+                const target = document.getElementById('pyramid-svg');
+                const svgClone = target.cloneNode(true);
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                svgClone.prepend(styleEl);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svgClone);
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `leadership-pyramid-${CANVAS_W}x${CANVAS_H}.svg`;
+                link.click();
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('pyramid-svg');
+                const svgClone = target.cloneNode(true);
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                svgClone.prepend(styleEl);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const container = document.createElement('div');
+                container.style.position = 'absolute';
+                container.style.left = '-9999px';
+                container.appendChild(svgClone);
+                document.body.appendChild(container);
+
+                html2canvas(svgClone, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas2 => {
+                    document.body.removeChild(container);
+                    const url = canvas2.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `leadership-pyramid-${CANVAS_W}x${CANVAS_H}.png`;
+                    a.click();
+                });
+            };
+
+            const IsometricBlock = ({ cx, cy, w, h, tColor, lColor, rColor }) => {
+                const slant = w * 0.25;
+                return (
+                    <g>
+                        <polygon fill={tColor} points={`${cx},${cy} ${cx + w},${cy + slant} ${cx},${cy + slant * 2} ${cx - w},${cy + slant}`} stroke="#fff" strokeWidth="1.5" />
+                        <polygon fill={lColor} points={`${cx - w},${cy + slant} ${cx},${cy + slant * 2} ${cx},${cy + slant * 2 + h} ${cx - w},${cy + slant + h}`} stroke="#fff" strokeWidth="1.5" />
+                        <polygon fill={rColor} points={`${cx + w},${cy + slant} ${cx},${cy + slant * 2} ${cx},${cy + slant * 2 + h} ${cx + w},${cy + slant + h}`} stroke="#fff" strokeWidth="1.5" />
+                    </g>
+                );
+            };
+
+            const tierColors = styleMode === 'CSP' ? [
+                { t: "#003055", l: "#1A496D", r: "#1A496D" },
+                { t: "#1A496D", l: "#003055", r: "#003055" },
+                { t: "#003055", l: "#1A496D", r: "#1A496D" },
+                { t: "#1A496D", l: "#003055", r: "#003055" }
+            ] : styleMode === 'UMGC' ? [
+                { t: "#DA1A32", l: "#8b1122", r: "#8b1122" },
+                { t: "#008484", l: "#005a5a", r: "#005a5a" },
+                { t: "#DA1A32", l: "#8b1122", r: "#8b1122" },
+                { t: "#008484", l: "#005a5a", r: "#005a5a" }
+            ] : styleMode === 'CMU' ? [
+                { t: "#6A0032", l: "#4D0023", r: "#4D0023" },
+                { t: "#07272D", l: "#021114", r: "#021114" },
+                { t: "#8DB9CA", l: "#6690A3", r: "#6690A3" },
+                { t: "#FFC82E", l: "#C49A21", r: "#C49A21" }
+            ] : styleMode === 'STEVENS' ? [
+                { t: "#A32638", l: "#8A1F2E", r: "#8A1F2E" },
+                { t: "#A32638", l: "#8A1F2E", r: "#8A1F2E" },
+                { t: "#A32638", l: "#8A1F2E", r: "#8A1F2E" },
+                { t: "#A32638", l: "#8A1F2E", r: "#8A1F2E" }
+            ] : [
+                { t: "#0056d2", l: "#1e70e0", r: "#1e70e0" },
+                { t: "#003da1", l: "#003da1", r: "#003da1" },
+                { t: "#0056d2", l: "#1e70e0", r: "#1e70e0" },
+                { t: "#003da1", l: "#003da1", r: "#003da1" }
+            ];
+
+            const SVG_CONTENT = (
+                <svg id="pyramid-svg" viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} width={CANVAS_W} height={CANVAS_H}>
+                    <defs>
+                        <style>{`
+                            @import url('${currentTheme.fontUrl}');
+                            .font-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 600; }
+                            .font-reg { font-family: ${currentTheme.fontFamily}; font-weight: 400; }
+                        `}</style>
+                    </defs>
+
+                    {/* Full-canvas background */}
+                    <rect width={CANVAS_W} height={CANVAS_H} fill="white" />
+
+                    {/* ── Everything authored in 1920×1080 design space and uniformly scaled ── */}
+                    <g transform={`translate(0, ${CONTENT_OFFSET_Y}) scale(${S})`}>
+                        <text x="960" y="140" textAnchor="middle" fill={(titleColorOverride || currentTheme.colors.title)} className="font-title" style={{ fontSize: styleMode === 'CMU' ? '90px' : styleMode === 'CSP' ? '40px' : '96px' }}>{data.mainTitle}</text>
+                        <text x="960" y={(styleMode === 'CSP' || styleMode === 'CMU') ? 190 : 210} textAnchor="middle" fill="#0f1114" className="font-title" style={{ fontSize: '40px' }}>{data.headerText}</text>
+
+                        <g transform="translate(520, 60)">
+                            <IsometricBlock cx={0} cy={630} w={320} h={125} tColor={tierColors[3].t} lColor={tierColors[3].l} rColor={tierColors[3].r} />
+                            <IsometricBlock cx={0} cy={520} w={250} h={125} tColor={tierColors[2].t} lColor={tierColors[2].l} rColor={tierColors[2].r} />
+                            <IsometricBlock cx={0} cy={410} w={180} h={125} tColor={tierColors[1].t} lColor={tierColors[1].l} rColor={tierColors[1].r} />
+                            <IsometricBlock cx={0} cy={300} w={110} h={125} tColor={tierColors[0].t} lColor={tierColors[0].l} rColor={tierColors[0].r} />
+
+                            {data.levels.map((lvl, idx) => {
+                                const slantOffset = lvl.w * 0.25;
+                                const lineY = lvl.cy + slantOffset + 75;
+
+                                return (
+                                    <g key={lvl.id}>
+                                        <line
+                                            x1={lvl.w + 10}
+                                            y1={lineY}
+                                            x2="420"
+                                            y2={lineY}
+                                            stroke="#404b61"
+                                            strokeWidth="2.5"
+                                            strokeDasharray="10 12"
+                                            opacity="0.6"
+                                        />
+                                        <g transform={`translate(450, ${lineY - 25})`}>
+                                            <text x="0" y="0" fill={(titleColorOverride || currentTheme.colors.title)} className="font-title" style={{ fontSize: '40px' }}>{lvl.title}</text>
+                                            <text x="0" y="45" fill="#334155" className="font-reg" style={{ fontSize: '36px' }}>
+                                                {(wrapText(lvl.desc, 45) || []).map((line, i) => (
+                                                    <tspan key={i} x="0" dy={i === 0 ? "0" : "1.2em"}>{line}</tspan>
+                                                ))}
+                                            </text>
+                                        </g>
+                                    </g>
+                                );
+                            })}
+                        </g>
+                    </g>
+                </svg>
+            );
+
+            return (
+                <div className="flex h-screen">
+                    <aside className="w-[450px] bg-white border-r flex flex-col shadow-2xl z-20 p-8 overflow-y-auto hide-scrollbar">
+                        <h1 className="text-xl font-bold text-blue-700 mb-6 border-b pb-4 uppercase tracking-widest">Editor</h1>
+
+                        {/* ── NEW: Canvas Size Toggle ── */}
+                        <div className="mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                            <div className="flex gap-2">
+                                {Object.keys(CANVAS_SIZES).map(key => (
+                                    <button
+                                        key={key}
+                                        onClick={() => setCanvasSizeKey(key)}
+                                        className={`flex-1 py-1.5 px-2 rounded text-[10px] font-extrabold uppercase transition-all border-2 ${canvasSizeKey === key ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {CANVAS_SIZES[key].label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="mt-4 mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                            <div className="flex gap-2">
+                                {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                    <button
+                                        key={mode}
+                                        onClick={() => applyThemePalette(mode)}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-6 flex-grow">
+                            <div>
+                                <label className="text-xs font-bold text-slate-400 uppercase block mb-1">Titles</label>
+                                <input className="w-full p-2 border rounded mb-2 text-sm" value={data.mainTitle} onChange={e => setData({ ...data, mainTitle: e.target.value })} />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                                <input className="w-full p-2 border rounded text-sm" value={data.headerText} onChange={e => setData({ ...data, headerText: e.target.value })} />
+                            </div>
+                            {data.levels.map((lvl) => (
+                                <div key={lvl.id} className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                                    <h2 className="text-[10px] font-black text-slate-500 uppercase mb-2">Tier {lvl.id}</h2>
+                                    <input className="w-full p-2 border rounded text-sm font-bold mb-2" value={lvl.title} onChange={e => {
+                                        const newLevels = data.levels.map(l => l.id === lvl.id ? { ...l, title: e.target.value } : l);
+                                        setData({ ...data, levels: newLevels });
+                                    }} />
+                                    <textarea className="w-full p-2 border rounded text-xs h-16" value={lvl.desc} onChange={e => {
+                                        const newLevels = data.levels.map(l => l.id === lvl.id ? { ...l, desc: e.target.value } : l);
+                                        setData({ ...data, levels: newLevels });
+                                    }} />
+
+                                    <div style={{ marginTop: '6px' }}>
+                                        <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                            {((window.THEME_PALETTES || {})[styleMode] || (window.THEME_PALETTES || {}).COURSERA || []).map(_c => (
+                                                <button key={_c} onClick={() => { setData(prev => ({ ...prev, levels: prev.levels.map(l => l.id === lvl.id ? { ...l, color: _c } : l) })) }} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: lvl.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 mt-6">
+                            <button onClick={handleExportSVG} className="bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg hover:bg-blue-800 transition-all active:scale-95 uppercase tracking-widest text-xs">SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 text-white font-bold py-4 rounded-xl shadow-lg hover:bg-slate-900 transition-all active:scale-95 uppercase tracking-widest text-xs">PNG</button>
+                        </div>
+                    </aside>
+                    <main className="flex-1 canvas-area" ref={containerRef}>
+                        {/* ── MODIFIED: drawing board uses current canvas size ── */}
+                        <div className="drawing-board" style={{ width: `${CANVAS_W}px`, height: `${CANVAS_H}px`, transform: `scale(${previewScale})` }}>
+                            {SVG_CONTENT}
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

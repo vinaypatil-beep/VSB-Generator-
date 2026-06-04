@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detailed Funnel Stages - Fixed Preview</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="png_export.js"></script>
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .canvas-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .drawing-board {
+            background: white;
+            box-shadow: 0 40px 80px -15px rgba(0, 0, 0, 0.3);
+            transform-origin: center;
+            position: absolute;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* --- ICON POPUP STYLES (DARK MODE) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background: #1e293b;
+            width: 800px;
+            max-height: 80vh;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            color: #f8fafc;
+            border: 1px solid #334155;
+        }
+
+        .modal-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e293b;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            background: #0f172a;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            background: #334155;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+        }
+
+        .icon-btn img {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+            filter: brightness(0) invert(1);
+            opacity: 0.9;
+        }
+
+        .icon-btn:hover img {
+            opacity: 1;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 500;
+        }
+
+        .icon-btn:hover .icon-label {
+            color: #ffffff;
+        }
+
+        .modal-search {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            background: #1e293b;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #334155;
+            color: #ffffff;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            background: #0f172a;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+        }
+
+        .search-input::placeholder {
+            color: #64748b;
+        }
+    </style>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const IconLayers = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const UploadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+
+        const GEOMETRY_TEMPLATES = [
+            { path: "M506.8,444 c-5,0 -10,-3 -12,-8 l-38,-91 c-4,-9 3,-18 12,-18 h724 c9,0 16,9 12,18 l-38,91 c-2,5 -7,8 -12,8 Z", circleX: 365, descX: 1236 },
+            { path: "M571.5,599 c-5,0 -10,-3 -12,-8 l-38,-91 c-4,-9 3,-18 12,-18 h594 c9,0 16,9 12,18 l-38,91 c-2,4 -6,7 -11,7 Z", circleX: 429, descX: 1170 },
+            { path: "M1062.5,638 c9,0 16,9 12,18 l-38,91 c-2,5 -6,8 -11,8 h-388 c-5,0 -9,-3 -11,-8 l-38,-91 c-4,-9 3,-18 12,-18 Z", circleX: 496, descX: 1105 },
+            { path: "M721.5,961 c-5,0 -9,-4 -11,-10 l-59,-132 c-4,-12 3,-26 12,-26 h332 c9,0 16,14 12,26 l-59,133 c-2,5 -5,9 -9,9 Z", circleX: 560, descX: 1041 }
+        ];
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+
+            // Scaling: keeps the original 1920x1080 design inside whichever canvas is selected
+            const contentScale = Math.min(canvasSize.width / 1920, canvasSize.height / 1080);
+            const contentTranslateX = (canvasSize.width - 1920 * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - 1080 * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+            };
+
+            const [data, setData] = useState({
+                mainTitle: "UI Consistency Verification Process",
+                stages: [
+                    { id: 1, label: "Pixel Comparison", desc: "Comparing screenshot to baseline image", icon: null, libraryIcon: null, iconScale: 3.5, iconStrokeWidth: 1.5 },
+                    { id: 2, label: "Difference Detection", desc: "Identifying pixel-level discrepancies", icon: null, libraryIcon: null, iconScale: 3.5, iconStrokeWidth: 1.5 },
+                    { id: 3, label: "Sensitivity Threshold Check", desc: "Filtering differences based on threshold", icon: null, libraryIcon: null, iconScale: 3.5, iconStrokeWidth: 1.5 },
+                    { id: 4, label: "Significant Change Reporting", desc: "Reporting only changes exceeding threshold", icon: null, libraryIcon: null, iconScale: 3.5, iconStrokeWidth: 1.5 }
+                ]
+            });
+
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [activeStageId, setActiveStageId] = useState(null);
+
+            const openModal = (id) => {
+                setActiveStageId(id);
+                setIsModalOpen(true);
+            };
+
+            const handleLibraryIconSelect = (filename) => {
+                const rawContent = window.ICON_MANIFEST[filename];
+                const processed = rawContent
+                    .replace(/fill="(?!none)[^"]*"/g, 'fill="none"')
+                    .replace(/stroke="[^"]*"/g, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/g, '')
+                    .replace(/width="[^"]*"/gi, '')
+                    .replace(/height="[^"]*"/gi, '')
+                    .replace('<svg', '<svg width="24" height="24"');
+
+                const newStages = data.stages.map(s => s.id === activeStageId ? { ...s, libraryIcon: processed, icon: null } : s);
+                setData({ ...data, stages: newStages });
+                setIsModalOpen(false);
+            };
+
+            const clearIcon = (id) => {
+                const newStages = data.stages.map(s => s.id === id ? { ...s, libraryIcon: null, icon: null } : s);
+                setData({ ...data, stages: newStages });
+            };
+
+            const updateIconScale = (id, scale) => {
+                const newStages = data.stages.map(s => s.id === id ? { ...s, iconScale: scale } : s);
+                setData({ ...data, stages: newStages });
+            };
+
+            const updateIconStrokeWidth = (id, scale) => {
+                const newStages = data.stages.map(s => s.id === id ? { ...s, iconStrokeWidth: scale } : s);
+                setData({ ...data, stages: newStages });
+            };
+
+            const [scale, setScale] = useState(0.5);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = containerRef.current.offsetWidth - 80;
+                        const h = containerRef.current.offsetHeight - 80;
+                        const newScale = Math.max(0.1, Math.min(w / canvasSize.width, h / canvasSize.height));
+                        setScale(newScale);
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                setTimeout(handleResize, 100);
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            const addStage = (index) => {
+                if (data.stages.length >= 4) return;
+                const newStages = [...data.stages];
+                newStages.splice(index + 1, 0, {
+                    id: Date.now(),
+                    label: "New Step",
+                    desc: "Step description here",
+                    icon: null,
+                    libraryIcon: null,
+                    iconScale: 3.5, iconStrokeWidth: 1.5
+                });
+                setData({ ...data, stages: newStages.map((s, i) => ({ ...s, id: i + 1 })) });
+            };
+
+            const deleteStage = (id) => {
+                if (data.stages.length <= 1) return;
+                const filtered = data.stages.filter(s => s.id !== id);
+                setData({ ...data, stages: filtered.map((s, i) => ({ ...s, id: i + 1 })) });
+            };
+
+            const handleFileUpload = (id, file) => {
+                if (file) {
+                    const isSvg = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
+                    const reader = new FileReader();
+                    reader.onload = (f) => {
+                        if (isSvg) {
+                            let svgText = f.target.result
+                                .replace(/<\?xml[^?]*\?>/gi, '')
+                                .replace(/<!DOCTYPE[^>]*>/gi, '')
+                                .replace(/fill="(?!none)[^"]*"/g, 'fill="currentColor"')
+                                .replace(/stroke="[^"]*"/g, 'stroke="currentColor"')
+                                .replace(/stroke-width="[^"]*"/g, '');
+                            const vbMatch = svgText.match(/viewBox="([^"]*)"/i);
+                            const wMatch = svgText.match(/\bwidth="([^"px%]*)"/i);
+                            const hMatch = svgText.match(/\bheight="([^"px%]*)"/i);
+                            const viewBox = vbMatch ? `viewBox="${vbMatch[1]}"` : (wMatch && hMatch ? `viewBox="0 0 ${parseFloat(wMatch[1]) || 24} ${parseFloat(hMatch[1]) || 24}"` : 'viewBox="0 0 24 24"');
+                            svgText = svgText.replace(/\bwidth="[^"]*"/gi, '').replace(/\bheight="[^"]*"/gi, '');
+                            svgText = svgText.replace('<svg', `<svg width="24" height="24" ${viewBox} fill="currentColor"`);
+                            const newStages = data.stages.map(s => s.id === id ? { ...s, icon: svgText, libraryIcon: null } : s);
+                            setData({ ...data, stages: newStages });
+                        } else {
+                            const newStages = data.stages.map(s => s.id === id ? { ...s, icon: f.target.result, libraryIcon: null } : s);
+                            setData({ ...data, stages: newStages });
+                        }
+                    };
+                    if (isSvg) reader.readAsText(file);
+                    else reader.readAsDataURL(file);
+                }
+            };
+
+            const wrapText = (text, maxChars) => {
+                if (!text) return [];
+                const words = text.split(' ');
+                const lines = [];
+                let currentLine = words[0];
+                for (let i = 1; i < words.length; i++) {
+                    if ((currentLine + " " + words[i]).length <= maxChars) {
+                        currentLine += " " + words[i];
+                    } else {
+                        lines.push(currentLine);
+                        currentLine = words[i];
+                    }
+                }
+                lines.push(currentLine);
+                return lines;
+            };
+
+            const PlaceholderIcon = ({ id, stageColor }) => {
+                const color = stageColor || currentTheme.colors.primary;
+                const templates = [
+                    <g transform="translate(-25, -25) scale(2.2)"><circle cx="10" cy="10" r="7" fill="none" stroke={color} strokeWidth="1.5" /><line x1="15" y1="15" x2="20" y2="20" stroke={color} strokeWidth="1.5" strokeLinecap="round" /><line x1="10" y1="7" x2="10" y2="13" stroke={color} strokeWidth="1.2" /><line x1="7" y1="10" x2="13" y2="10" stroke={color} strokeWidth="1.2" /></g>,
+                    <g transform="translate(-25, -25) scale(2.2)"><path d="M5,2 h8 l4,4 v12 a2,2 0 0 1 -2,2 h-10 a2,2 0 0 1 -2,-2 v-14 a2,2 0 0 1 2,-2" fill="none" stroke={color} strokeWidth="1.5" /><line x1="7" y1="11" x2="13" y2="11" stroke={color} strokeWidth="1.5" /><line x1="10" y1="8" x2="10" y2="14" stroke={color} strokeWidth="1.5" /></g>,
+                    <g transform="translate(-25, -25) scale(2.2)"><circle cx="11" cy="11" r="8" fill="none" stroke={color} strokeWidth="1.5" /><circle cx="8" cy="9" r="1" fill={color} /><circle cx="14" cy="9" r="1" fill={color} /><path d="M14,14 q-3,-3 -6,0" fill="none" stroke={color} strokeWidth="1.2" strokeLinecap="round" /></g>,
+                    <g transform="translate(-25, -25) scale(2)"><path d="M12,2 l1,3 h3 l-2,2 l1,3 l-3,-2 l-3,2 l1,-3 l-2,-2 h3 z" fill="none" stroke={color} strokeWidth="1.5" /><rect x="15" y="15" width="8" height="6" rx="1" fill="none" stroke={color} strokeWidth="1.2" /><circle cx="17.5" cy="18" r="0.5" fill={color} /><circle cx="20.5" cy="18" r="0.5" fill={color} /></g>
+                ];
+                return templates[id - 1] || templates[0];
+            };
+
+            return (<>
+                <div className="flex h-screen">
+                    <aside className="w-[450px] bg-white border-r flex flex-col shadow-2xl z-20 p-8 overflow-y-auto hide-scrollbar">
+                        <h1 className="text-2xl font-black text-blue-700 mb-8 border-b pb-4 uppercase tracking-tighter italic">Process Editor</h1>
+
+                        {/* Canvas Size Selection */}
+                        <div className="mt-4 mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1920 x 1080
+                                </button>
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1024 x 720
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Style Palette Selection */}
+                        <div className="mt-4 mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                            <div className="flex gap-2">
+                                {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                    <button
+                                        key={mode}
+                                        onClick={() => applyThemePalette(mode)}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-8 flex-grow">
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Headline</label>
+                                <input className="w-full p-3 border rounded-lg font-semibold bg-slate-50" value={data.mainTitle} onChange={e => setData({ ...data, mainTitle: e.target.value })} />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div style={{ marginTop: '8px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Icon Stroke Width</label>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <input type="range" min="0.5" max="8" step="0.5" value={iconStrokeWidth} onChange={e => setIconStrokeWidth(parseFloat(e.target.value))} style={{ flex: 1, accentColor: '#3b82f6' }} />
+                                        <span style={{ fontSize: '11px', color: '#64748b', minWidth: '36px' }}>{iconStrokeWidth}px</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {data.stages.map((stage, idx) => {
+                                const stageColor = idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary;
+                                return (
+                                    <div key={stage.id} className="p-5 bg-slate-50 rounded-2xl border-2 border-slate-100 space-y-4 shadow-sm">
+                                        <div className="flex justify-between items-center">
+                                            <h2 className="text-xs font-black text-slate-500 uppercase tracking-widest">Stage {idx + 1}</h2>
+                                            <div className="flex gap-2">
+                                                {data.stages.length < 4 && (
+                                                    <button onClick={() => addStage(idx)} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-[10px] font-bold shadow-md">+ ADD</button>
+                                                )}
+                                                {data.stages.length > 1 && (
+                                                    <button onClick={() => deleteStage(stage.id)} className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-[10px] font-bold shadow-md">DELETE</button>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <input className="w-full p-2 border rounded font-bold text-sm" value={stage.label} onChange={e => {
+                                            const newStages = [...data.stages];
+                                            newStages[idx].label = e.target.value;
+                                            setData({ ...data, stages: newStages });
+                                        }} />
+                                        <textarea className="w-full p-2 border rounded text-xs h-16 resize-none" value={stage.desc} onChange={e => {
+                                            const newStages = [...data.stages];
+                                            newStages[idx].desc = e.target.value;
+                                            setData({ ...data, stages: newStages });
+                                        }} />
+                                        <div className="space-y-4">
+                                            {(stage.libraryIcon || stage.icon) ? (
+                                                <div className="space-y-2">
+                                                    <div className="flex items-center gap-2 bg-white p-2 rounded border">
+                                                        <div className="w-10 h-10 border rounded flex items-center justify-center p-1 bg-slate-50 overflow-hidden text-slate-900">
+                                                            {stage.libraryIcon ? (
+                                                                <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(stage.libraryIcon, stage.iconStrokeWidth || iconStrokeWidth) }} className="w-full h-full" style={{ color: stageColor }} />
+                                                            ) : stage.icon && stage.icon.startsWith('<') ? (
+                                                                <div dangerouslySetInnerHTML={{ __html: stage.icon }} className="w-full h-full" style={{ color: stageColor }} />
+                                                            ) : (
+                                                                <img src={stage.icon} className="w-full h-full object-contain" />
+                                                            )}
+                                                        </div>
+                                                        <button onClick={() => openModal(stage.id)} className="text-[10px] text-blue-500 hover:underline font-bold uppercase transition">Change</button>
+                                                        <button onClick={() => clearIcon(stage.id)} className="text-[10px] text-red-500 hover:underline font-bold uppercase px-2 transition">Remove</button>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 px-1">
+                                                        <label className="text-[10px] text-gray-400 font-bold uppercase">Scale</label>
+                                                        <input
+                                                            type="range"
+                                                            min="1"
+                                                            max="6"
+                                                            step="0.1"
+                                                            value={stage.iconScale || 3.5}
+                                                            onChange={(e) => updateIconScale(stage.id, parseFloat(e.target.value))}
+                                                            className="flex-1 h-1 accent-blue-500"
+                                                        />
+                                                        <span className="text-[10px] text-gray-500 w-8">{(stage.iconScale || 3.5).toFixed(1)}x</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 px-1" style={{ marginTop: '4px' }}>
+                                                        <label className="text-[10px] text-gray-400 font-bold uppercase" style={{ minWidth: '36px' }}>Stroke</label>
+                                                        <input type="range" min="0.5" max="6" step="0.5" value={stage.iconStrokeWidth || 1.5} onChange={(e) => updateIconStrokeWidth(stage.id, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-500" />
+                                                        <span className="text-[10px] text-gray-500 w-8">{stage.iconStrokeWidth || 1.5}</span>
+                                                    </div>
+
+                                                    {window.THEME_PALETTES && (
+                                                        <div style={{ marginTop: '6px' }}>
+                                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                                {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                                    <button key={_c} onClick={() => { setData(prev => ({ ...prev, stages: prev.stages.map(s => s.id === stage.id ? { ...s, color: _c } : s) })) }} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: (stage.color) === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <div className="flex gap-2">
+                                                    <button
+                                                        onClick={() => openModal(stage.id)}
+                                                        className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-2 rounded cursor-pointer font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1 uppercase"
+                                                    >
+                                                        <IconLayers /> Library
+                                                    </button>
+                                                    <label className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-2 rounded cursor-pointer font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1 uppercase">
+                                                        <UploadIcon /> Upload
+                                                        <input type="file" className="hidden" accept="image/*" onChange={e => handleFileUpload(stage.id, e.target.files[0])} />
+                                                    </label>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={() => {
+                                const svgElement = document.getElementById('process-svg').cloneNode(true);
+                                const defs = svgElement.querySelector('defs');
+                                if (defs) {
+                                    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+                                    style.textContent = `
+                                      @import url('${currentTheme.fontUrl}');
+                                      .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; }
+                                      .font-reg { font-family: ${currentTheme.fontFamily}; font-weight: 400; }
+                                  `;
+                                    defs.appendChild(style);
+                                }
+                                const serializer = new XMLSerializer();
+                                let svgBlob = new Blob([`<?xml version="1.0" standalone="no"?>\n${serializer.serializeToString(svgElement)}`], { type: "image/svg+xml;charset=utf-8" });
+                                const url = URL.createObjectURL(svgBlob);
+                                const link = document.createElement("a");
+                                link.href = url; link.download = "detailed_funnel_stages.svg"; link.click();
+                            }} className="bg-slate-900 text-white font-bold py-5 rounded-2xl uppercase shadow-xl hover:bg-black transition-all active:scale-95 tracking-widest text-xs">SVG</button>
+                            <button onClick={() => {
+                                const target = document.getElementById('process-svg');
+                                html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas => {
+                                    const url = canvas.toDataURL('image/png');
+                                    const a = document.createElement('a');
+                                    a.href = url; a.download = 'detailed_funnel_stages.png'; a.click();
+                                });
+                            }} className="bg-slate-700 text-white font-bold py-5 rounded-2xl uppercase shadow-xl hover:bg-slate-800 transition-all active:scale-95 tracking-widest text-xs">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 canvas-area" ref={containerRef}>
+                        <div className="drawing-board" style={{ transform: `scale(${scale})`, width: canvasSize.width, height: canvasSize.height }}>
+                            <svg id="process-svg" viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`} width={canvasSize.width} height={canvasSize.height}>
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; }
+                                        .font-reg { font-family: ${currentTheme.fontFamily}; font-weight: 400; }
+                                    `}</style>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="white" />
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+
+                                    <text x="960" y="150" textAnchor="middle" fill={(titleColorOverride || currentTheme.colors.title)} className="font-title" style={{ fontSize: currentTheme.titleSize }}>{data.mainTitle}</text>
+
+                                    {data.stages.map((stage, idx) => {
+                                        const geo = GEOMETRY_TEMPLATES[idx];
+                                        const yCircle = [403, 558, 713, 868][idx];
+                                        const xCenterShape = 860;
+                                        const labelLines = wrapText(stage.label, [24, 20, 16, 13][idx]);
+                                        const stageColor = idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary;
+
+                                        return (
+                                            <g key={stage.id}>
+                                                <path d={geo.path} fill={stageColor} />
+                                                <text x={xCenterShape} y={yCircle} textAnchor="middle" fill={currentTheme.colors.boxText || "white"} className="font-title" style={{ fontSize: currentTheme.labelSize }}>
+                                                    {labelLines.map((line, i) => (
+                                                        <tspan key={i} x={xCenterShape} dy={i === 0 ? `-${(labelLines.length - 1) * 0.5}em` : "1.2em"}>{line}</tspan>
+                                                    ))}
+                                                </text>
+                                                <text x={geo.descX} y={yCircle - 15} textAnchor="start" fill={currentTheme.colors.text} className="font-reg" style={{ fontSize: '36px' }}>
+                                                    {wrapText(stage.desc, 28).map((line, i) => (
+                                                        <tspan key={i} x={geo.descX} dy={i === 0 ? "0" : "1.2em"}>{line}</tspan>
+                                                    ))}
+                                                </text>
+                                                <circle cx={geo.circleX} cy={yCircle} r="75.5" fill={stageColor} />
+                                                <circle cx={geo.circleX} cy={yCircle} r="66" fill="white" />
+                                                <g transform={`translate(${geo.circleX}, ${yCircle})`}>
+                                                    {stage.libraryIcon ? (
+                                                        <g transform={`scale(${stage.iconScale || 3.5}) translate(-12,-12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(stage.libraryIcon, stage.iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke={stageColor} />
+                                                    ) : stage.icon ? (
+                                                        stage.icon.startsWith('<') ? (
+                                                            <g transform={`scale(${stage.iconScale || 3.5}) translate(-12,-12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(stage.icon, stage.iconStrokeWidth || iconStrokeWidth) }} fill="currentColor" stroke={stageColor} />
+                                                        ) : (
+                                                            <image href={stage.icon} x={-((stage.iconScale || 3.5) * 12)} y={-((stage.iconScale || 3.5) * 12)} width={(stage.iconScale || 3.5) * 24} height={(stage.iconScale || 3.5) * 24} />
+                                                        )
+                                                    ) : (
+                                                        <PlaceholderIcon id={idx + 1} stageColor={stageColor} />
+                                                    )}
+                                                </g>
+                                            </g>
+                                        );
+                                    })}
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+                </div>
+
+                <IconModal
+                    isOpen={isModalOpen}
+                    onClose={() => setIsModalOpen(false)}
+                    onSelect={handleLibraryIconSelect}
+                />
+            </>);
+        };
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [filter, setFilter] = useState('');
+            if (!isOpen) return null;
+            const manifest = window.ICON_MANIFEST || {};
+            const keys = Object.keys(manifest).filter(k => k.toLowerCase().includes(filter.toLowerCase()));
+
+            return (
+                <div className="modal-overlay" style={{ display: 'flex' }}>
+                    <div className="modal-content">
+                        <div className="modal-header">
+                            <h3 className="font-bold text-lg text-white">Select Icon</h3>
+                            <button onClick={onClose} className="text-2xl font-bold text-gray-400 hover:text-white transition-colors">&times;</button>
+                        </div>
+                        <div className="modal-search">
+                            <input type="text" className="search-input" placeholder="Search icons..." value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus />
+                        </div>
+                        <div className="modal-body icon-grid">
+                            {keys.length > 0 ? keys.map(filename => (
+                                <div key={filename} className="icon-btn" onClick={() => onSelect(filename)}>
+                                    <img src={`icons/${filename}`} alt={filename} />
+                                    <div className="icon-label">{filename.replace('.svg', '')}</div>
+                                </div>
+                            )) : (
+                                <div className="col-span-8 text-center text-gray-400 py-8">No icons found</div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

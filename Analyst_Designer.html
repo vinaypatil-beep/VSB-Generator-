@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Failure Analyst Designer - List Spacing Fix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="png_export.js"></script>
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            overflow: hidden;
+            background: #f8fafc;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        const wrapSVGText = (text, maxChars) => {
+            if (!text) return [];
+            const words = text.split(' ');
+            let lines = [];
+            let currentLine = words[0];
+
+            for (let i = 1; i < words.length; i++) {
+                if ((currentLine + " " + words[i]).length < maxChars) {
+                    currentLine += " " + words[i];
+                } else {
+                    lines.push(currentLine);
+                    currentLine = words[i];
+                }
+            }
+            lines.push(currentLine);
+            return lines;
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+        const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [canvasConfig, setCanvasConfig] = useState({ width: 1920, height: 1080 });
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+            setTitleColorOverride(null);
+                
+                // Generic state update
+                if (typeof items !== 'undefined' && typeof setItems === 'function') {
+                    setItems(items.map((item, idx) => ({
+                        ...item,
+                        color: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                    })));
+                } else if (typeof data !== 'undefined' && typeof setData === 'function' && data.steps) {
+                    setData({ ...data, steps: data.steps.map((step, idx) => ({
+                        ...step,
+                        color: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                    })) });
+                }
+            };
+    
+            const [data, setData] = useState({
+                mainTitle: "How to identify and address AI agent failures?",
+                leftHeading: "Obvious Failures",
+                leftPoints: [
+                    "Easily detectable issues like:",
+                    "Blank outputs",
+                    "Loop crashes",
+                    "Tool call errors"
+                ],
+                rightHeading: "Subtle Failures",
+                rightPoints: [
+                    "The agent forgets prior context",
+                    "It repeats steps unnecessarily",
+                    "It gives a technically correct answer to the wrong question"
+                ]
+            });
+
+            const handleExport = () => {
+                window.downloadEmbeddedSVG(document.getElementById('failure-svg'), 'Analyst_Designer.svg', currentTheme.fontUrl);
+            };
+
+            const handleExportPNG = () => {
+                html2canvas(document.getElementById('failure-svg'), { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'ai-failure-analysis.png';
+                    a.click();
+                });
+            };
+            const SVG_CONTENT = (
+                <svg id="failure-svg" viewBox={`0 0 ${canvasConfig.width} ${canvasConfig.height}`} className="bg-white" style={{ width: `${canvasConfig.width}px`, height: `${canvasConfig.height}px` }}>
+                    <defs>
+                        <style type="text/css">
+                            {`@import url('${currentTheme.fontUrl}');
+                               .font-main { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: ${currentTheme.titleAnchor}; }
+                               .font-header { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.labelSize}; fill: ${currentTheme.colors.text}; }
+                               .font-body { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 36px; fill: ${currentTheme.colors.text}; }`}
+                        </style>
+                    </defs>
+                    <g transform={canvasConfig.width === 1024 ? "translate(0, 72) scale(0.533333333333)" : undefined}>
+
+                    {/* Main Title */}
+                    <text x={currentTheme.titleX} y="140" className="font-main">
+                        {wrapSVGText(data.mainTitle, 35).map((line, i) => (
+                            <tspan key={i} x={currentTheme.titleX} dy={i === 0 ? 0 : "1.1em"}>{line}</tspan>
+                        ))}
+                    </text>
+
+                    {/* Logic Icon */}
+                    <path fill={currentTheme.colors.primary} d="M401.88,774.56c0-57.22,33.56-86.85,65.34-114.9,28.57-25.22,55.69-49.17,55.69-90.74s-25.46-71.08-73.01-71.08c-51.67,0-76.75,34.98-79.75,88.94h-84.62c2.62-105.32,67.02-163,165.49-163s160.62,61.78,160.62,146.25c0,63.76-35.87,94.94-69.21,123.92-28.93,25.15-55.95,48.63-55.95,90.31v24.68h-84.61v-34.37ZM401.88,904.13v-63.46h84.61v63.46" />
+
+                    {/* Connector Lines */}
+                    <g fill="none" stroke={styleMode === 'CSP' ? currentTheme.colors.primary : "#002499"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M190 904 h1536" />
+                        <path d="M704 904 V516" />
+                        <path d="M1215 904 V516" />
+                    </g>
+
+                    {/* Decorative Nodes */}
+                    <g strokeWidth="3">
+                        <circle cx="704" cy="505" r="11" fill={currentTheme.colors.accent} stroke={styleMode === 'CSP' ? "none" : "#896b18"} />
+                        <circle cx="704" cy="904" r="11" fill={styleMode === 'CSP' ? currentTheme.colors.primary : "#00249a"} />
+                        <circle cx="1215" cy="505" r="11" fill={currentTheme.colors.accent} stroke={styleMode === 'CSP' ? "none" : "#896b18"} />
+                        <circle cx="1215" cy="904" r="11" fill={styleMode === 'CSP' ? currentTheme.colors.primary : "#00249a"} />
+                    </g>
+
+                    {/* LEFT SECTION */}
+                    <g transform="translate(754, 516)">
+                        <text>
+                            <tspan x="0" y="0" className="font-header">{data.leftHeading}</tspan>
+                            {data.leftPoints.map((point, i) => {
+                                const wrapped = wrapSVGText(point, 35);
+                                return wrapped.map((line, j) => (
+                                    <tspan key={`${i}-${j}`} x="0" dy={(j === 0) ? "2.2em" : "1.2em"} className="font-body">
+                                        {line}
+                                    </tspan>
+                                ));
+                            })}
+                        </text>
+                    </g>
+
+                    {/* RIGHT SECTION */}
+                    <g transform="translate(1264, 516)">
+                        <text>
+                            <tspan x="0" y="0" className="font-header">{data.rightHeading}</tspan>
+                            {data.rightPoints.map((point, i) => {
+                                const wrapped = wrapSVGText(point, 35);
+                                return wrapped.map((line, j) => (
+                                    <tspan key={`${i}-${j}`} x="0" dy={(j === 0) ? "2.2em" : "1.2em"} className="font-body">
+                                        {line}
+                                    </tspan>
+                                ));
+                            })}
+                        </text>
+                    </g>
+                    </g>
+                </svg>
+            );
+
+            const updatePoint = (side, index, value) => {
+                const next = { ...data };
+                if (side === 'left') next.leftPoints[index] = value;
+                else next.rightPoints[index] = value;
+                setData(next);
+            };
+
+            return (
+                <div className="flex h-screen">
+                    <aside className="w-[480px] bg-white border-r flex flex-col shadow-xl z-20 p-6 overflow-y-auto hide-scrollbar">
+                        <h1 className="text-xl font-bold text-slate-800 mb-6 border-b pb-2 uppercase tracking-tighter">AI Failure Designer</h1>
+                            {/* Style Palette Selection */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+    
+
+                            {/* Canvas Size Selection */}
+                            <div className="mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasConfig.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasConfig.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                        <div className="space-y-6">
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Main Title</label>
+                                <textarea className="w-full p-2 border rounded font-semibold text-sm h-24" value={data.mainTitle} onChange={e => setData({ ...data, mainTitle: e.target.value })} />
+
+                <div style={{marginTop:'6px'}}>
+                  <label style={{fontSize:'10px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Title Color</label>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:'6px'}}>
+                    {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v,i,a)=>a.indexOf(v)===i).map(c=>(
+                      <button key={c} onClick={()=>setTitleColorOverride(c)} style={{width:20,height:20,borderRadius:'50%',background:c,border:titleColorOverride===c?'2px solid #334155':'2px solid transparent',cursor:'pointer',padding:0,boxShadow:'0 1px 3px rgba(0,0,0,.12)'}} title={c} />
+                    ))}
+                  </div>
+                </div>
+                            </div>
+
+                            <div className="p-4 bg-amber-50 rounded-xl border border-amber-100 space-y-3">
+                                <h2 className="text-xs font-bold text-amber-600 uppercase">Obvious Failures</h2>
+                                <input className="w-full p-2 border rounded text-sm font-bold mb-2" value={data.leftHeading} onChange={e => setData({ ...data, leftHeading: e.target.value })} />
+                                {data.leftPoints.map((p, i) => (
+                                    <input key={i} className="w-full p-2 border rounded text-xs" value={p} onChange={e => updatePoint('left', i, e.target.value)} />
+                                ))}
+                            </div>
+
+                            <div className="p-4 bg-blue-50 rounded-xl border border-blue-100 space-y-3">
+                                <h2 className="text-xs font-bold text-blue-600 uppercase">Subtle Failures</h2>
+                                <input className="w-full p-2 border rounded text-sm font-bold mb-2" value={data.rightHeading} onChange={e => setData({ ...data, rightHeading: e.target.value })} />
+                                {data.rightPoints.map((p, i) => (
+                                    <textarea key={i} className="w-full p-2 border rounded text-xs h-16" value={p} onChange={e => updatePoint('right', i, e.target.value)} />
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExport} className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 text-xs">EXPORT SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 text-xs">EXPORT PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 bg-slate-100 p-8 flex items-center justify-center">
+                        {(() => {
+                            const previewScale = Math.min(1200 / canvasConfig.width, 675 / canvasConfig.height);
+                            return (
+                                <div className="bg-white shadow-2xl relative border-4 border-white" style={{ width: `${canvasConfig.width * previewScale}px`, height: `${canvasConfig.height * previewScale}px` }}>
+                                    <div className="absolute inset-0 origin-top-left" style={{ transform: `scale(${previewScale})` }}>
+                                {SVG_CONTENT}
+                            </div>
+                                </div>
+                            );
+                        })()}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
+

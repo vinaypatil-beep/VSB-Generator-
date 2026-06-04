@@ -1,0 +1,471 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logic Tree - Depth Stroke Designer (Export Fixed)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f1f5f9;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        .canvas-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .drawing-board {
+            background: white;
+            box-shadow: 0 40px 80px -15px rgba(0, 0, 0, 0.3);
+            transform-origin: center;
+            position: absolute;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        // Native SVG Text Wrapper Helper
+        const wrapTextSVG = (text, maxChars) => {
+            if (!text) return [];
+            const words = text.split(' ');
+            let lines = [];
+            let currentLine = words[0] || "";
+            for (let i = 1; i < words.length; i++) {
+                if ((currentLine + " " + words[i]).length <= maxChars) {
+                    currentLine += " " + words[i];
+                } else {
+                    lines.push(currentLine);
+                    currentLine = words[i];
+                }
+            }
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const [data, setData] = useState({
+                mainTitle: "What could've helped?",
+                rootNode: { text: "Implement Clear Process", color: "#ffffff", darkColor: "#f7ca56", stroke: "#866c2b" },
+                children: [
+                    { id: 1, text: "Framing sign-offs during model deployment", color: "#ffffff", darkColor: "#3f8dff", stroke: "#0056d2" },
+                    { id: 2, text: "Dashboards for drift and feature volatility", color: "#ffffff", darkColor: "#4c86f4", stroke: "#4c86f4" },
+                    { id: 3, text: "Regular business-model syncs to ask", color: "#ffffff", darkColor: "#2257ca", stroke: "#0c275d" }
+                ]
+            });
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+
+                setData(prev => ({
+                    ...prev,
+                    children: prev.children.map((child, idx) => ({
+                        ...child,
+                        darkColor: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary,
+                        stroke: idx % 2 === 0 ? newTheme.colors.primary : newTheme.colors.secondary
+                    }))
+                }));
+            };
+
+            // Generic helper: immutable update of one child by id
+            const updateChild = (id, patch) => {
+                setData(prev => ({
+                    ...prev,
+                    children: prev.children.map(c => c.id === id ? { ...c, ...patch } : c)
+                }));
+            };
+
+            const [scale, setScale] = useState(1);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = containerRef.current.offsetWidth - 80;
+                        const h = containerRef.current.offsetHeight - 80;
+                        // Use canvasSize so preview rescales on toggle
+                        setScale(Math.max(0.05, Math.min(w / canvasSize.width, h / canvasSize.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                handleResize();
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            const addChild = (index) => {
+                setData(prev => {
+                    if (prev.children.length >= 3) return prev;
+                    const newChildren = [...prev.children];
+                    newChildren.splice(index + 1, 0, {
+                        id: Date.now(),
+                        text: "New detailed supporting information node",
+                        color: "#ffffff"
+                    });
+                    // Keep theme-based color sequence
+                    const updated = newChildren.map((child, idx) => ({
+                        ...child,
+                        darkColor: idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary,
+                        stroke: idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary
+                    }));
+                    return { ...prev, children: updated };
+                });
+            };
+
+            const deleteChild = (id) => {
+                setData(prev => {
+                    if (prev.children.length <= 1) return prev;
+                    const filtered = prev.children.filter(c => c.id !== id);
+                    const updated = filtered.map((child, idx) => ({
+                        ...child,
+                        darkColor: idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary,
+                        stroke: idx % 2 === 0 ? currentTheme.colors.primary : currentTheme.colors.secondary
+                    }));
+                    return { ...prev, children: updated };
+                });
+            };
+
+            const getBoxHeight = (linesCount, fontSize) => {
+                return Math.max(190, linesCount * (fontSize * 1.2) + 60);
+            };
+
+            // PNG Export - uses canvas+Image+SVG-blob (no html2canvas dep)
+            const handleExportPNG = () => {
+                const svgEl = document.getElementById('logic-tree-svg').cloneNode(true);
+
+                if (!svgEl.getAttribute('xmlns')) {
+                    svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                }
+
+                const style = document.createElement('style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl}');
+                    .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                    .node-text-root { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 56px; fill: #0f1114; text-anchor: middle; }
+                    .node-text-child { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 40px; fill: #0f1114; text-anchor: middle; }
+                `;
+                svgEl.prepend(style);
+
+                const serializer = new XMLSerializer();
+                const svgData = serializer.serializeToString(svgEl);
+
+                const canvas = document.createElement("canvas");
+                // PNG output matches selected canvas size
+                canvas.width = canvasSize.width;
+                canvas.height = canvasSize.height;
+                const ctx = canvas.getContext("2d");
+
+                const img = new Image();
+                const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(svgBlob);
+
+                img.onload = () => {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    const pngUrl = canvas.toDataURL("image/png");
+                    const a = document.createElement("a");
+                    a.href = pngUrl;
+                    a.download = "Logic_Tree.png";
+                    a.click();
+
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+            };
+
+            const handleExport = () => {
+                const svg = document.getElementById('logic-tree-svg').cloneNode(true);
+                svg.setAttribute("width", String(canvasSize.width));
+                svg.setAttribute("height", String(canvasSize.height));
+                if (!svg.getAttribute('xmlns')) {
+                    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                }
+
+                const style = document.createElement('style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl}');
+                    .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                    .node-text-root { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 56px; fill: #0f1114; text-anchor: middle; }
+                    .node-text-child { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 40px; fill: #0f1114; text-anchor: middle; }
+                `;
+                svg.prepend(style);
+
+                const svgData = new XMLSerializer().serializeToString(svg);
+                const blob = new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${svgData}`], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'logic-tree.svg';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            };
+
+            const rootLines = wrapTextSVG(data.rootNode.text, 18);
+            const rootH = getBoxHeight(rootLines.length, 56);
+            const rootY = 230;
+            const childWidth = 490;
+            const childGutter = 100;
+
+            return (
+                <div className="flex h-screen">
+                    <aside className="w-[450px] bg-white border-r flex flex-col shadow-2xl z-20 p-8 overflow-y-auto hide-scrollbar">
+                        <div className="mb-8 border-b pb-4">
+                            <h1 className="text-2xl font-bold text-blue-700 uppercase italic mb-4">Tree Editor</h1>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mb-3">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette */}
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-6 flex-grow">
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Diagram Title</label>
+                                <input className="w-full p-3 border rounded-lg font-semibold shadow-sm text-sm" value={data.mainTitle} onChange={e => setData(prev => ({ ...prev, mainTitle: e.target.value }))} />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="pt-4 border-t">
+                                <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Root Objective</label>
+                                <textarea className="w-full p-3 border rounded-lg text-sm h-24 font-bold" value={data.rootNode.text} onChange={e => setData(prev => ({ ...prev, rootNode: { ...prev.rootNode, text: e.target.value } }))} />
+                            </div>
+
+                            <div className="space-y-4 pt-4 border-t">
+                                <label className="text-[10px] font-bold text-slate-400 uppercase block">Details (Max 3)</label>
+                                {data.children.map((child, i) => (
+                                    <div key={child.id} className="p-4 border rounded-xl bg-slate-50 shadow-sm space-y-3 relative group">
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Detail {i + 1}</span>
+                                            <div className="flex gap-2">
+                                                {data.children.length < 3 && (
+                                                    <button onClick={() => addChild(i)} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-0.5 rounded text-[10px] font-bold shadow-sm active:scale-95 transition-transform tracking-tighter uppercase">Add</button>
+                                                )}
+                                                {data.children.length > 1 && (
+                                                    <button onClick={() => deleteChild(child.id)} className="bg-red-500 hover:bg-red-600 text-white px-2 py-0.5 rounded text-[10px] font-bold shadow-sm active:scale-95 transition-transform tracking-tighter uppercase">Delete</button>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <textarea
+                                            className="w-full p-2 border rounded text-xs h-16 bg-white resize-none"
+                                            value={child.text}
+                                            onChange={e => updateChild(child.id, { text: e.target.value })}
+                                        />
+                                        <input
+                                            type="color"
+                                            className="w-full h-8 rounded cursor-pointer border-none"
+                                            value={child.darkColor}
+                                            onChange={e => updateChild(child.id, { darkColor: e.target.value, stroke: e.target.value })}
+                                        />
+
+                                        {window.THEME_PALETTES && (
+                                            <div style={{ marginTop: '6px' }}>
+                                                <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                    {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                        <button key={_c} onClick={() => updateChild(child.id, { darkColor: _c, stroke: _c })} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: child.darkColor === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExport} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-5 rounded-2xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest">SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-5 rounded-2xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 canvas-area bg-slate-200" ref={containerRef}>
+                        <div
+                            className="drawing-board"
+                            style={{
+                                width: `${canvasSize.width}px`,
+                                height: `${canvasSize.height}px`,
+                                transform: `scale(${scale})`
+                            }}
+                        >
+                            <svg
+                                id="logic-tree-svg"
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                width={canvasSize.width}
+                                height={canvasSize.height}
+                                className="bg-white"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .font-title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                                        .node-text-root { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 56px; fill: #0f1114; text-anchor: middle; }
+                                        .node-text-child { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 40px; fill: #0f1114; text-anchor: middle; }
+                                    `}</style>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="#ffffff" />
+
+                                {/* All design content lives at original 1920x1080 coords, scaled to fit canvas */}
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    <text x="960" y="150" className="font-title">{data.mainTitle}</text>
+
+                                    {/* Dynamic Connectors */}
+                                    <g fill="none" stroke="#000" strokeWidth="2" strokeDasharray="8 10">
+                                        <path d={`M 960 ${rootY + rootH} V 630`} />
+
+                                        {data.children.length === 3 && (
+                                            <g>
+                                                <path d="M 370 630 H 1550" />
+                                                <path d="M 960 630 V 650" />
+                                                <path d="M 370 630 V 650" />
+                                                <path d="M 1550 630 V 650" />
+                                            </g>
+                                        )}
+
+                                        {data.children.length === 2 && (
+                                            <g>
+                                                <path d="M 665 630 H 1255" />
+                                                <path d="M 665 630 V 650" />
+                                                <path d="M 1255 630 V 650" />
+                                            </g>
+                                        )}
+
+                                        {data.children.length === 1 && (
+                                            <g>
+                                                <path d="M 960 630 V 650" />
+                                            </g>
+                                        )}
+                                    </g>
+
+                                    {/* Root Node Group */}
+                                    <g transform={`translate(695, ${rootY})`}>
+                                        <rect x="12" y="12" width="530" height={rootH} rx="25" fill={data.rootNode.darkColor} stroke={data.rootNode.stroke} strokeWidth="2" />
+                                        <rect x="0" y="0" width="530" height={rootH} rx="25" fill="#ffffff" stroke={data.rootNode.stroke} strokeWidth="2" />
+
+                                        <text x="265" y={(rootH / 2) - ((rootLines.length - 1) * 67 / 2) + 20} className="node-text-root">
+                                            {rootLines.map((line, idx) => (
+                                                <tspan x="265" dy={idx === 0 ? 0 : 67} key={idx}>{line}</tspan>
+                                            ))}
+                                        </text>
+                                    </g>
+
+                                    {/* Centered Children Group */}
+                                    <g transform={`translate(${960 - (data.children.length * childWidth + (data.children.length - 1) * childGutter) / 2}, 650)`}>
+                                        {data.children.map((child, i) => {
+                                            const childLines = wrapTextSVG(child.text, 22);
+                                            const childH = getBoxHeight(childLines.length, 40);
+                                            const xPos = i * (childWidth + childGutter);
+
+                                            return (
+                                                <g key={child.id} transform={`translate(${xPos}, 0)`}>
+                                                    <rect x="10" y="10" width={childWidth} height={childH} rx="25" fill={child.darkColor} stroke={child.stroke} strokeWidth="2" />
+                                                    <rect x="0" y="0" width={childWidth} height={childH} rx="25" fill="#ffffff" stroke={child.stroke} strokeWidth="2" />
+
+                                                    <text x={childWidth / 2} y={(childH / 2) - ((childLines.length - 1) * 48 / 2) + 14} className="node-text-child">
+                                                        {childLines.map((line, idx) => (
+                                                            <tspan x={childWidth / 2} dy={idx === 0 ? 0 : 48} key={idx}>{line}</tspan>
+                                                        ))}
+                                                    </text>
+                                                </g>
+                                            );
+                                        })}
+                                    </g>
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

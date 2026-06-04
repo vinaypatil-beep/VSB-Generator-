@@ -1,0 +1,835 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Detection Funnel Designer - High Fidelity Export</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="png_export.js"></script>
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+    <style>
+        body {
+            font-family: inherit;
+            background-color: #f8fafc;
+            overflow: hidden;
+        }
+
+        .canvas-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .drawing-board {
+            background: white;
+            box-shadow: 0 50px 100px rgba(0, 0, 0, 0.1);
+            transform-origin: center;
+            position: absolute;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* --- ICON MODAL STYLES (DARK MODE) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-content {
+            background: #0f172a;
+            width: 900px;
+            max-height: 85vh;
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            color: #f8fafc;
+            border: 1px solid #1e293b;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 24px 32px;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e293b;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+            background: #0f172a;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 16px;
+        }
+
+        .icon-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            background: #334155;
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+
+        .icon-btn img,
+        .icon-btn svg {
+            width: 40px;
+            height: 40px;
+            object-fit: contain;
+            filter: brightness(0) invert(1);
+            opacity: 0.8;
+            transition: opacity 0.3s;
+        }
+
+        .icon-btn:hover img,
+        .icon-btn:hover svg {
+            opacity: 1;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .icon-btn:hover .icon-label {
+            color: #ffffff;
+        }
+
+        .modal-search {
+            padding: 20px 32px;
+            border-bottom: 1px solid #1e293b;
+            background: #0f172a;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 16px 20px;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            background: #1e293b;
+            color: #ffffff;
+            font-size: 16px;
+            transition: all 0.3s;
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+        }
+    </style>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const IconLayers = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const UploadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [searchTerm, setSearchTerm] = useState("");
+            if (!isOpen) return null;
+
+            const keys = Object.keys(window.ICON_MANIFEST || {}).filter(key =>
+                key.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+
+            return (
+                <div className="modal-overlay" style={{ display: 'flex' }} onClick={onClose}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 className="text-2xl font-bold tracking-tight">Icon Library</h2>
+                            <button onClick={onClose} className="text-gray-400 hover:text-white text-3xl transition-colors">&times;</button>
+                        </div>
+                        <div className="modal-search">
+                            <input
+                                type="text"
+                                placeholder="Search premium icons..."
+                                className="search-input"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                autoFocus
+                            />
+                        </div>
+                        <div className="modal-body">
+                            <div className="icon-grid">
+                                {keys.length > 0 ? keys.map(filename => (
+                                    <div key={filename} className="icon-btn" onClick={() => onSelect(filename)}>
+                                        <div dangerouslySetInnerHTML={{ __html: window.ICON_MANIFEST[filename].replace('<svg', '<svg width="40" height="40" fill="white"') }} />
+                                        <div className="icon-label">{filename.replace('.svg', '').replace(/-/g, ' ')}</div>
+                                    </div>
+                                )) : (
+                                    <div className="col-span-full text-center text-gray-400 py-12">
+                                        <div className="text-4xl mb-4">🔍</div>
+                                        <p>No icons found matching your search</p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+
+                const BRAND_COLORS = [
+                    mode === 'COURSERA' ? '#00255d' : newTheme.colors.primary,
+                    newTheme.colors.primary,
+                    newTheme.colors.secondary
+                ];
+
+                setData(prev => ({
+                    ...prev,
+                    steps: prev.steps.map((step, idx) => ({
+                        ...step,
+                        color: BRAND_COLORS[idx % BRAND_COLORS.length]
+                    }))
+                }));
+            };
+
+            const initialTheme = window.DESIGN_THEMES['COURSERA'];
+
+            const [data, setData] = useState({
+                mainTitle: "Implementing Few-Shot Learning for Fraud Detection",
+                steps: [
+                    { id: 1, upper: "Identify Fraud Patterns", lower: "Recognizing new fraud trends", color: "#00255d", iconScale: 1.0, iconStrokeWidth: 1.5 },
+                    { id: 2, upper: "Develop IFTrans Model", lower: "Creating a model for fraud detection", color: initialTheme.colors.primary, iconScale: 1.0, iconStrokeWidth: 1.5 },
+                    { id: 3, upper: "Minimal Supervision", lower: "Reducing the need for human oversight", color: initialTheme.colors.secondary, iconScale: 1.0, iconStrokeWidth: 1.5 }
+                ],
+                funnelTopLeft: null,
+                funnelTopCenter: null,
+                funnelTopRight: null,
+                funnelBottom: null,
+                lib_funnelTopLeft: null,
+                lib_funnelTopCenter: null,
+                lib_funnelTopRight: null,
+                lib_funnelBottom: null,
+                scale_funnelTopLeft: 1.0,
+                scale_funnelTopCenter: 1.0,
+                scale_funnelTopRight: 1.0,
+                scale_funnelBottom: 1.0
+            });
+
+            const [isIconModalOpen, setIsIconModalOpen] = useState(false);
+            const [activeKey, setActiveKey] = useState(null);
+
+            const openIconLibrary = (key) => {
+                setActiveKey(key);
+                setIsIconModalOpen(true);
+            };
+
+            const handleLibraryIconSelect = (filename) => {
+                const rawContent = window.ICON_MANIFEST[filename];
+                if (!rawContent) return;
+
+                const processed = rawContent
+                    .replace(/<\?xml.*\?>/gi, '')
+                    .replace(/<!DOCTYPE.*>/gi, '')
+                    .replace(/fill="(?!none)[^"]*"/g, 'fill="none"')
+                    .replace(/stroke="[^"]*"/g, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/g, '')
+                    .replace(/width="[^"]*"/gi, '')
+                    .replace(/height="[^"]*"/gi, '')
+                    .replace('<svg', '<svg width="24" height="24"');
+
+                if (typeof activeKey === 'number') {
+                    const nextSteps = [...data.steps];
+                    const step = nextSteps.find(s => s.id === activeKey);
+                    step.libraryIcon = processed;
+                    step.icon = null;
+                    setData({ ...data, steps: nextSteps });
+                } else {
+                    setData(prev => ({
+                        ...prev,
+                        [`lib_${activeKey}`]: processed,
+                        [activeKey]: null
+                    }));
+                }
+                setIsIconModalOpen(false);
+            };
+
+            const [scale, setScale] = useState(0.5);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = containerRef.current.offsetWidth - 100;
+                        const h = containerRef.current.offsetHeight - 100;
+                        // Use canvasSize so preview rescales on toggle
+                        setScale(Math.max(0.1, Math.min(w / canvasSize.width, h / canvasSize.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                setTimeout(handleResize, 100);
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            const handleFileUpload = (key, file) => {
+                if (!file) return;
+                const isSVG = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    let result = e.target.result;
+                    if (isSVG) {
+                        let svgText = result;
+                        const vbMatch = svgText.match(/viewBox="([^"]*)"/i);
+                        const wMatch = svgText.match(/\bwidth="([^"px%]*)"/i);
+                        const hMatch = svgText.match(/\bheight="([^"px%]*)"/i);
+                        let viewBox = vbMatch ? `viewBox="${vbMatch[1]}"` : (wMatch && hMatch ? `viewBox="0 0 ${parseFloat(wMatch[1]) || 24} ${parseFloat(hMatch[1]) || 24}"` : 'viewBox="0 0 24 24"');
+                        svgText = svgText.replace(/\bwidth="[^"]*"/gi, '').replace(/\bheight="[^"]*"/gi, '');
+                        svgText = svgText.replace('<svg', `<svg width="24" height="24" ${viewBox} fill="currentColor"`);
+                        result = svgText;
+                    }
+                    if (typeof key === 'number') {
+                        const next = [...data.steps];
+                        const step = next.find(s => s.id === key);
+                        step.icon = result;
+                        step.libraryIcon = null;
+                        setData({ ...data, steps: next });
+                    } else {
+                        setData(prev => ({ ...prev, [key]: result, [`lib_${key}`]: null }));
+                    }
+                };
+                if (isSVG) { reader.readAsText(file); } else { reader.readAsDataURL(file); }
+            };
+
+            const removeIcon = (key) => {
+                if (typeof key === 'number') {
+                    const nextSteps = [...data.steps];
+                    const step = nextSteps.find(s => s.id === key);
+                    step.icon = null;
+                    step.libraryIcon = null;
+                    setData({ ...data, steps: nextSteps });
+                } else {
+                    setData(prev => ({
+                        ...prev,
+                        [key]: null,
+                        [`lib_${key}`]: null
+                    }));
+                }
+            };
+
+            const updateIconScale = (key, val) => {
+                if (typeof key === 'number') {
+                    const nextSteps = [...data.steps];
+                    nextSteps.find(s => s.id === key).iconScale = val;
+                    setData({ ...data, steps: nextSteps });
+                } else {
+                    setData(prev => ({ ...prev, [`scale_${key}`]: val }));
+                }
+            };
+
+            // Stroke width writes to its OWN keys (was incorrectly overwriting scale_${key})
+            const updateIconStrokeWidth = (key, val) => {
+                if (typeof key === 'number') {
+                    const nextSteps = [...data.steps];
+                    nextSteps.find(s => s.id === key).iconStrokeWidth = val;
+                    setData({ ...data, steps: nextSteps });
+                } else {
+                    setData(prev => ({ ...prev, [`strokeWidth_${key}`]: val }));
+                }
+            };
+
+            const handleExportSVG = () => {
+                const svg = document.getElementById('funnel-svg').cloneNode(true);
+                svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+                const style = document.createElement('style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl}');
+                    .svg-text { font-family: ${currentTheme.fontFamily}; }
+                `;
+                svg.prepend(style);
+                const svgData = new XMLSerializer().serializeToString(svg);
+                const blob = new Blob([`<?xml version="1.0" standalone="no"?>\n${svgData}`], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "fraud-detection-funnel.svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('funnel-svg');
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'fraud_detection_funnel.png';
+                    a.click();
+                });
+            };
+
+            const wrapDescription = (text) => {
+                const words = text.split(' ');
+                if (words.length <= 7) return [text];
+                return [words.slice(0, 7).join(' '), words.slice(7).join(' ')];
+            };
+
+            const VectorIcon = ({ type, color }) => {
+                if (type === "search") return (
+                    <g fill="none" stroke={color} strokeWidth="2.5">
+                        <rect x="5" y="5" width="20" height="15" rx="2" />
+                        <line x1="5" y1="12" x2="25" y2="12" />
+                        <line x1="12" y1="5" x2="12" y2="20" />
+                        <circle cx="28" cy="28" r="8" />
+                        <line x1="34" y1="34" x2="42" y2="42" strokeLinecap="round" />
+                    </g>
+                );
+                if (type === "alert") return (
+                    <g fill="none" stroke={color} strokeWidth="2.5">
+                        <rect x="5" y="5" width="25" height="18" rx="2" />
+                        <circle cx="10" cy="11" r="3" fill={color} />
+                        <path d="M30 35 L45 35 L37.5 20 Z" />
+                        <text x="35" y="32" fill={color} style={{ fontSize: '12px', fontFamily: currentTheme.fontFamily, fontWeight: 'bold' }} stroke="none">!</text>
+                    </g>
+                );
+                return null;
+            };
+
+            const EditableIcon = ({ id, color }) => {
+                if (id === 1) return (
+                    <g fill="none" stroke={color} strokeWidth="4" transform="scale(1.7) translate(-3, -3)">
+                        <rect x="10" y="8" width="20" height="24" rx="2" />
+                        <circle cx="20" cy="18" r="4" />
+                        <path d="M30 30 L40 30 L35 18 Z" />
+                    </g>
+                );
+                if (id === 2) return (
+                    <g fill="none" stroke={color} strokeWidth="4" transform="scale(1.7) translate(-5, -5)">
+                        <circle cx="15" cy="20" r="10" />
+                        <path d="M15 15 v10 M10 20 h10" />
+                        <path d="M35 15 L45 15 L40 5 Z" />
+                    </g>
+                );
+                if (id === 3) return (
+                    <g fill="none" stroke={color} strokeWidth="4" transform="scale(1.7) translate(-5, -5)">
+                        <circle cx="18" cy="15" r="7" />
+                        <circle cx="32" cy="15" r="7" />
+                        <path d="M10 32 Q25 25 40 32" />
+                    </g>
+                );
+            };
+
+            return (
+                <div className="flex h-screen w-full">
+                    <aside className="w-[400px] bg-white border-r flex flex-col gap-6 overflow-y-auto hide-scrollbar z-20 shadow-2xl">
+                        <div className="p-6 border-b border-gray-100 bg-gray-50 flex-none">
+                            <h2 className="text-xl font-bold text-blue-800 tracking-tight mb-2">Design Controls</h2>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette Selection */}
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="px-6 space-y-2">
+                            <label className="text-xs font-bold uppercase text-slate-400">Main Title</label>
+                            <textarea className="w-full p-2 border rounded text-sm h-20 focus:ring-2 focus:ring-blue-500 outline-none" value={data.mainTitle} onChange={e => setData({ ...data, mainTitle: e.target.value })} />
+
+                            <div style={{ marginTop: '6px' }}>
+                                <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                    {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                        <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Funnel Icon Controls */}
+                        <div className="mx-6 p-4 bg-blue-50 rounded-xl border border-blue-100 space-y-4 shadow-sm">
+                            <h3 className="font-bold text-blue-800 text-sm uppercase flex items-center gap-2">
+                                <IconLayers /> Funnel Layout Icons
+                            </h3>
+
+                            {[
+                                { key: 'funnelTopLeft', label: 'Top Left' },
+                                { key: 'funnelTopCenter', label: 'Top Center' },
+                                { key: 'funnelTopRight', label: 'Top Right' },
+                                { key: 'funnelBottom', label: 'Bottom Exit' }
+                            ].map(({ key, label }) => (
+                                <div key={key} className="space-y-2 p-3 bg-white rounded-lg border border-blue-100">
+                                    <label className="text-[10px] font-bold text-slate-500 uppercase flex justify-between">
+                                        {label}
+                                        {(data[key] || data[`lib_${key}`]) && (
+                                            <span className="text-blue-600">{(data[`scale_${key}`] || 1.0).toFixed(1)}x</span>
+                                        )}
+                                    </label>
+
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => openIconLibrary(key)}
+                                            className="flex-1 bg-blue-50 border border-blue-200 text-blue-700 py-1.5 rounded text-[10px] font-bold uppercase hover:bg-blue-100 transition flex items-center justify-center gap-1"
+                                        >
+                                            <IconLayers /> Library
+                                        </button>
+                                        <label className="flex-1 cursor-pointer bg-slate-50 border border-slate-200 text-slate-600 py-1.5 rounded text-[10px] font-bold uppercase text-center hover:bg-slate-100 transition flex items-center justify-center gap-1">
+                                            <UploadIcon /> Upload
+                                            <input type="file" className="hidden" accept="image/*" onChange={e => handleFileUpload(key, e.target.files[0])} />
+                                        </label>
+                                    </div>
+
+                                    {(data[key] || data[`lib_${key}`]) && (
+                                        <div className="space-y-2 pt-1">
+                                            <div className="flex items-center justify-between">
+                                                <div className="w-8 h-8 bg-slate-50 border rounded flex items-center justify-center p-1 overflow-hidden" style={{ color: currentTheme.colors.primary }}>
+                                                    {data[`lib_${key}`] ? (
+                                                        <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(data[`lib_${key}`], data[`strokeWidth_${key}`] || iconStrokeWidth) }} className="w-full h-full" />
+                                                    ) : data[key] && data[key].startsWith('<') ? (
+                                                        <div dangerouslySetInnerHTML={{ __html: data[key] }} className="w-full h-full" />
+                                                    ) : (
+                                                        <img src={data[key]} className="max-w-full max-h-full object-contain" />
+                                                    )}
+                                                </div>
+                                                <button onClick={() => removeIcon(key)} className="text-[9px] font-bold text-red-500 uppercase hover:underline">Remove</button>
+                                            </div>
+                                            <input
+                                                type="range" min="0.5" max="2.5" step="0.1"
+                                                value={data[`scale_${key}`] || 1.0}
+                                                onChange={e => updateIconScale(key, parseFloat(e.target.value))}
+                                                className="w-full h-1 bg-blue-100 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="px-6 space-y-4">
+                            <h3 className="font-bold text-slate-800 text-sm uppercase px-1">Funnel Levels</h3>
+                            {data.steps.map(step => (
+                                <div key={step.id} className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3 shadow-sm">
+                                    <div className="flex justify-between items-center">
+                                        <h3 className="font-bold text-blue-600 text-sm uppercase tracking-wider">Level {step.id}</h3>
+                                        {(step.icon || step.libraryIcon) && (
+                                            <span className="text-[10px] font-bold text-blue-600">{(step.iconScale || 1.0).toFixed(1)}x</span>
+                                        )}
+                                    </div>
+                                    <input className="w-full p-2.5 border border-slate-300 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none shadow-sm" value={step.upper} onChange={e => {
+                                        const next = [...data.steps];
+                                        next.find(s => s.id === step.id).upper = e.target.value;
+                                        setData({ ...data, steps: next });
+                                    }} />
+                                    <textarea className="w-full p-2.5 border border-slate-300 rounded-lg text-sm h-16 focus:ring-2 focus:ring-blue-500 outline-none shadow-sm" value={step.lower} onChange={e => {
+                                        const next = [...data.steps];
+                                        next.find(s => s.id === step.id).lower = e.target.value;
+                                        setData({ ...data, steps: next });
+                                    }} />
+
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => openIconLibrary(step.id)}
+                                            className="flex-1 bg-white border border-blue-200 text-blue-600 py-2 rounded-lg text-[10px] font-bold uppercase hover:bg-blue-50 transition shadow-sm flex items-center justify-center gap-1.5"
+                                        >
+                                            <IconLayers /> Library
+                                        </button>
+                                        <label className="flex-1 cursor-pointer bg-white border border-slate-300 text-slate-500 py-2 rounded-lg text-[10px] font-bold uppercase text-center hover:bg-slate-50 transition shadow-sm flex items-center justify-center gap-1.5">
+                                            <UploadIcon /> Upload
+                                            <input type="file" className="hidden" accept="image/*" onChange={e => handleFileUpload(step.id, e.target.files[0])} />
+                                        </label>
+                                    </div>
+
+                                    {(step.icon || step.libraryIcon) && (
+                                        <div className="mt-3 p-3 bg-white rounded-lg border border-slate-200 space-y-3 shadow-inner">
+                                            <div className="flex items-center justify-between">
+                                                <div className="w-10 h-10 bg-slate-50 border border-slate-100 rounded flex items-center justify-center p-1.5 overflow-hidden" style={{ color: step.color }}>
+                                                    {step.libraryIcon ? (
+                                                        <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(step.libraryIcon, step.iconStrokeWidth || iconStrokeWidth) }} className="w-full h-full" />
+                                                    ) : step.icon && step.icon.startsWith('<') ? (
+                                                        <div dangerouslySetInnerHTML={{ __html: step.icon }} className="w-full h-full" />
+                                                    ) : (
+                                                        <img src={step.icon} className="max-w-full max-h-full object-contain" />
+                                                    )}
+                                                </div>
+                                                <button onClick={() => removeIcon(step.id)} className="text-[10px] font-bold text-red-500 uppercase hover:underline">Remove</button>
+                                            </div>
+                                            <input
+                                                type="range" min="0.5" max="2.5" step="0.1"
+                                                value={step.iconScale || 1.0}
+                                                onChange={e => updateIconScale(step.id, parseFloat(e.target.value))}
+                                                className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                                            />
+                                            <div className="flex items-center gap-2 px-1">
+                                                <label className="text-[10px] text-gray-400 font-bold uppercase" style={{ minWidth: '36px' }}>Stroke</label>
+                                                <input type="range" min="0.5" max="6" step="0.5" value={step.iconStrokeWidth || 1.5} onChange={e => updateIconStrokeWidth(step.id, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-500" />
+                                                <span className="text-[10px] text-gray-500 w-8">{step.iconStrokeWidth || 1.5}</span>
+                                            </div>
+
+                                            {window.THEME_PALETTES && (
+                                                <div>
+                                                    <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                        {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                            <button key={_c} onClick={() => { setData(prev => ({ ...prev, steps: prev.steps.map(s => s.id === step.id ? { ...s, color: _c } : s) })) }} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: step.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="px-6 pb-6 pt-6 border-t border-slate-100 mt-auto">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={handleExportSVG} className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 text-xs uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 text-xs uppercase tracking-widest">PNG</button>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 canvas-area bg-slate-100" ref={containerRef}>
+                        <div className="drawing-board" style={{ width: canvasSize.width, height: canvasSize.height, transform: `scale(${scale})` }}>
+                            <svg viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`} width={canvasSize.width} height={canvasSize.height} id="funnel-svg">
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}'); 
+                                        .svg-text { font-family: ${currentTheme.fontFamily}; }
+                                    `}</style>
+                                    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+                                        <feDropShadow dx="4" dy="4" stdDeviation="5" floodOpacity="0.15" floodColor={currentTheme.colors.primary} />
+                                    </filter>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="white" />
+
+                                {/* All design content lives at original 1920x1080 coords, scaled to fit canvas */}
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+
+                                    <text x="960" y="100" textAnchor="middle" className="svg-text" style={{ fontWeight: 600, fontSize: styleMode === 'CMU' ? '90px' : '96px', fill: (titleColorOverride || currentTheme.colors.title) }}>
+                                        <tspan x="960" dy="0">{data.mainTitle.split(' ').slice(0, Math.ceil(data.mainTitle.split(' ').length / 2)).join(' ')}</tspan>
+                                        <tspan x="960" dy="110">{data.mainTitle.split(' ').slice(Math.ceil(data.mainTitle.split(' ').length / 2)).join(' ')}</tspan>
+                                    </text>
+
+                                    <g transform="translate(450, 0)">
+                                        {/* Funnel Top Circles */}
+                                        <g transform="translate(0, 320)">
+                                            <g transform="translate(-130, 140)">
+                                                <circle cx="0" cy="0" r="60" fill={currentTheme.colors.secondary} opacity="0.2" />
+                                                {data.lib_funnelTopLeft ? (
+                                                    <g transform={`scale(${data.scale_funnelTopLeft || 1.1}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.lib_funnelTopLeft, iconStrokeWidth) }} fill="none" stroke={currentTheme.colors.primary} />
+                                                ) : data.funnelTopLeft ? (
+                                                    data.funnelTopLeft.startsWith('<') ? (
+                                                        <g transform={`scale(${data.scale_funnelTopLeft || 1.1}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.funnelTopLeft, iconStrokeWidth) }} fill="currentColor" stroke={currentTheme.colors.primary} />
+                                                    ) : (
+                                                        <image href={data.funnelTopLeft} x="-25" y="-25" width="50" height="50" />
+                                                    )
+                                                ) : (
+                                                    <VectorIcon type="search" color={currentTheme.colors.primary} />
+                                                )}
+                                            </g>
+
+                                            <g transform="translate(0, 50)">
+                                                <circle cx="0" cy="0" r="45" fill={currentTheme.colors.secondary} opacity="0.2" />
+                                                {data.lib_funnelTopCenter ? (
+                                                    <g transform={`scale(${data.scale_funnelTopCenter || 1.0}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.lib_funnelTopCenter, iconStrokeWidth) }} fill="none" stroke={currentTheme.colors.primary} />
+                                                ) : data.funnelTopCenter ? (
+                                                    data.funnelTopCenter.startsWith('<') ? (
+                                                        <g transform={`scale(${data.scale_funnelTopCenter || 1.0}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.funnelTopCenter, iconStrokeWidth) }} fill="currentColor" stroke={currentTheme.colors.primary} />
+                                                    ) : (
+                                                        <image href={data.funnelTopCenter} x="-25" y="-25" width="50" height="50" />
+                                                    )
+                                                ) : (
+                                                    <VectorIcon type="search" color={currentTheme.colors.primary} />
+                                                )}
+                                            </g>
+
+                                            <g transform="translate(130, 140)">
+                                                <circle cx="0" cy="0" r="55" fill={currentTheme.colors.secondary} opacity="0.2" />
+                                                {data.lib_funnelTopRight ? (
+                                                    <g transform={`scale(${data.scale_funnelTopRight || 1.1}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.lib_funnelTopRight, iconStrokeWidth) }} fill="none" stroke={currentTheme.colors.primary} />
+                                                ) : data.funnelTopRight ? (
+                                                    data.funnelTopRight.startsWith('<') ? (
+                                                        <g transform={`scale(${data.scale_funnelTopRight || 1.1}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.funnelTopRight, iconStrokeWidth) }} fill="currentColor" stroke={currentTheme.colors.primary} />
+                                                    ) : (
+                                                        <image href={data.funnelTopRight} x="-25" y="-25" width="50" height="50" />
+                                                    )
+                                                ) : (
+                                                    <VectorIcon type="search" color={currentTheme.colors.primary} />
+                                                )}
+                                            </g>
+                                        </g>
+
+                                        {/* Funnel Body */}
+                                        <g transform="translate(-547, 0)">
+                                            <path d="M746.45,512.83 c0-5.4-4.38-9.77-9.77-9.77h-377.85c-5.4,0-9.77,4.38-9.77,9.77v24.44c0,5.4,4.38,9.77,9.77,9.77h1.25l39.81,73.28h295.26l39.81-73.28h1.71c5.4,0,9.77-4.38,9.77-9.77v-24.44Z" fill={data.steps[0].color} />
+                                            <path d="M463.6,737.58 h167.84l63.71-117.26h-295.26l63.71,117.26Z" fill={data.steps[1].color} />
+                                            <path d="M581.85,854.85 c5.4,0,9.77-4.38,9.77-9.77v-34.2l39.82-73.29h-167.84l39.82,73.29v34.2c0,5.4,4.38,9.77,9.77,9.77h68.66Z" fill={data.steps[2].color} />
+                                            <g transform="translate(547, 910)">
+                                                <circle cx="0" cy="0" r="60" fill={currentTheme.colors.secondary} opacity="0.15" />
+                                                {data.lib_funnelBottom ? (
+                                                    <g transform={`scale(${data.scale_funnelBottom || 1.2}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.lib_funnelBottom, iconStrokeWidth) }} fill="none" stroke={currentTheme.colors.primary} />
+                                                ) : data.funnelBottom ? (
+                                                    data.funnelBottom.startsWith('<') ? (
+                                                        <g transform={`scale(${data.scale_funnelBottom || 1.2}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(data.funnelBottom, iconStrokeWidth) }} fill="currentColor" stroke={currentTheme.colors.primary} />
+                                                    ) : (
+                                                        <image href={data.funnelBottom} x="-20" y="-20" width="40" height="40" />
+                                                    )
+                                                ) : (
+                                                    <VectorIcon type="alert" color={currentTheme.colors.primary} />
+                                                )}
+                                            </g>
+                                        </g>
+                                    </g>
+
+                                    <g transform="translate(820, 0)">
+                                        {data.steps.map((step, i) => {
+                                            const descLines = wrapDescription(step.lower);
+                                            return (
+                                                <g key={step.id} transform={`translate(0, ${410 + (i * 240)})`}>
+                                                    <circle cx="50" cy="0" r="75" fill="white" filter="url(#shadow)" stroke={step.color} strokeWidth="10" />
+                                                    <g transform="translate(50, 0)">
+                                                        {step.libraryIcon ? (
+                                                            <g transform={`scale(${step.iconScale || 1.0}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(step.libraryIcon, step.iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke={step.color} />
+                                                        ) : step.icon ? (
+                                                            step.icon.startsWith('<') ? (
+                                                                <g transform={`scale(${step.iconScale || 1.0}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(step.icon, step.iconStrokeWidth || iconStrokeWidth) }} fill="currentColor" stroke={step.color} />
+                                                            ) : (
+                                                                <image href={step.icon} x="-35" y="-35" width="70" height="70" transform={`scale(${step.iconScale || 1.0})`} />
+                                                            )
+                                                        ) : (
+                                                            <EditableIcon id={step.id} color={step.color} />
+                                                        )}
+                                                    </g>
+                                                    <text x="160" y="-10" className="svg-text" style={{ fontWeight: 600, fontSize: '42px', fill: currentTheme.colors.text }}>{step.upper}</text>
+                                                    {descLines.map((line, lineIdx) => (
+                                                        <text key={lineIdx} x="160" y={40 + (lineIdx * 45)} className="svg-text" style={{ fontWeight: 400, fontSize: '38px', fill: currentTheme.colors.text, opacity: 0.8 }}>{line}</text>
+                                                    ))}
+                                                </g>
+                                            );
+                                        })}
+                                    </g>
+
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+
+                    <IconModal
+                        isOpen={isIconModalOpen}
+                        onClose={() => setIsIconModalOpen(false)}
+                        onSelect={handleLibraryIconSelect}
+                    />
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

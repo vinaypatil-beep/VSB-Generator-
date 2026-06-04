@@ -1,0 +1,319 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Migration Gauge Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            background-color: #f1f5f9;
+            overflow: hidden;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="h-screen">
+    <div id="root" class="h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const [mainTitle, setMainTitle] = useState("Migration Improves Testing Efficiency");
+            const [centerLabel, setCenterLabel] = useState("Migration");
+
+            const [sections, setSections] = useState([
+                {
+                    id: 1,
+                    text: "40% faster test runs",
+                    color: "#003584",
+                    path: "M590.82,626.23l-120.94,25.74,38.14,117.43,22.28-38.52,129.18,74.46c-18.28,41.59-28.42,87.56-28.42,135.89h122.46c0-80.06,43.57-149.97,108.34-187.36l-61.27-105.87c-40.14,23.19-75.09,54.36-102.65,91.34l-129.39-74.58,22.28-38.52",
+                    textX: 365, textY: 564, anchor: "start"
+                },
+                {
+                    id: 2,
+                    text: "Major flake reductions",
+                    color: "#0056d2",
+                    path: "M1053.12,454.23l-82.27-91.75-82.27,91.75h44.27v150.34c-47.71,5.16-92.44,20.33-132.07,43.38l60.88,105.94c31.66-18.41,68.42-28.95,107.63-28.95s75.99,10.55,107.66,28.97l60.86-105.95c-38.77-22.55-82.42-37.57-128.97-43.04v-150.69h44",
+                    textX: 960, textY: 300, anchor: "middle"
+                },
+                {
+                    id: 3,
+                    text: "Renewed trust in automation",
+                    color: "#3f8dff",
+                    path: "M1351.41,626.23l121.13,25.74-38.2,117.43-22.31-38.52-131.89,75.9c17.91,41.21,27.84,86.68,27.84,134.45h-122.65c0-80.05-43.63-149.94-108.47-187.34l61.35-105.89c40.66,23.45,75.99,55.07,103.73,92.59l131.79-75.84-22.31-38.52",
+                    textX: 1347, textY: 564, anchor: "start"
+                }
+            ]);
+
+            const svgRef = useRef(null);
+            const [scale, setScale] = useState(0.5);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const updateScale = () => {
+                    if (containerRef.current) {
+                        const parent = containerRef.current.parentElement;
+                        const availableWidth = parent.offsetWidth - 64;
+                        const availableHeight = parent.offsetHeight - 64;
+                        // Use canvasSize so preview rescales on toggle
+                        const scaleW = availableWidth / canvasSize.width;
+                        const scaleH = availableHeight / canvasSize.height;
+                        setScale(Math.min(scaleW, scaleH));
+                    }
+                };
+                updateScale();
+                window.addEventListener('resize', updateScale);
+                return () => window.removeEventListener('resize', updateScale);
+            }, [canvasSize]);
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                setSections(prev => prev.map((section, idx) => ({
+                    ...section,
+                    color: idx === 0 ? newTheme.colors.primary : (idx === 1 ? newTheme.colors.secondary : (newTheme.colors.accent || newTheme.colors.primary))
+                })));
+            };
+
+            const handleTextChange = (index, value) => {
+                setSections(prev => prev.map((s, i) => i === index ? { ...s, text: value } : s));
+            };
+
+            const handleExportPNG = () => {
+                const target = svgRef.current;
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'migration_gauge.png';
+                    a.click();
+                });
+            };
+
+            const downloadSVG = () => {
+                if (!svgRef.current) return;
+                const svgEl = svgRef.current.cloneNode(true);
+                svgEl.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+                let defs = svgEl.querySelector('defs');
+                if (!defs) {
+                    defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+                    svgEl.insertBefore(defs, svgEl.firstChild);
+                }
+                const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+                style.textContent = `@import url('${currentTheme.fontUrl}');`;
+                defs.appendChild(style);
+
+                const svgData = new XMLSerializer().serializeToString(svgEl);
+                const blob = new Blob(['<?xml version="1.0" standalone="no"?>\n' + svgData], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "migration_gauge.svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            return (
+                <div className="flex h-screen w-screen overflow-hidden" style={{ fontFamily: currentTheme.fontFamily }}>
+                    <div className="w-[450px] bg-white border-r border-slate-200 flex flex-col z-20 shadow-xl overflow-y-auto">
+                        <div className="p-6 border-b bg-slate-50">
+                            <h2 className="text-xl font-bold mb-4" style={{ color: currentTheme.colors.primary }}>Migration Gauge Editor</h2>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette */}
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="p-6 space-y-6">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">Main Title</label>
+                                <textarea
+                                    className="w-full p-2 border rounded text-sm font-semibold outline-none focus:ring-1 focus:ring-blue-500"
+                                    value={mainTitle}
+                                    onChange={(e) => setMainTitle(e.target.value)}
+                                    rows="2"
+                                />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">Center Label</label>
+                                <input
+                                    className="w-full p-2 border rounded text-sm outline-none focus:ring-1 focus:ring-blue-500"
+                                    value={centerLabel}
+                                    onChange={(e) => setCenterLabel(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="space-y-4">
+                                {sections.map((section, idx) => (
+                                    <div key={section.id} className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-[10px] font-bold text-blue-600 uppercase">Marker {idx + 1}</span>
+                                            <div className="w-4 h-4 rounded border" style={{ backgroundColor: section.color }}></div>
+                                        </div>
+                                        <textarea
+                                            className="w-full p-2 border rounded text-xs font-bold outline-none"
+                                            value={section.text}
+                                            onChange={(e) => handleTextChange(idx, e.target.value)}
+                                            rows="2"
+                                        />
+
+                                        {window.THEME_PALETTES && (
+                                            <div style={{ marginTop: '6px' }}>
+                                                <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                    {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                        <button key={_c} onClick={() => setSections(prev => prev.map(s => s.id === section.id ? { ...s, color: _c } : s))} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: section.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="p-4 border-t bg-slate-50 mt-auto">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={downloadSVG} className="bg-slate-800 hover:bg-slate-900 text-white py-2 rounded font-bold text-[10px] uppercase shadow-lg transition">SVG</button>
+                                <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white py-2 rounded font-bold text-[10px] uppercase shadow-lg transition">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 bg-slate-100 flex items-center justify-center p-8 overflow-hidden">
+                        <div
+                            ref={containerRef}
+                            className="bg-white shadow-2xl relative"
+                            style={{
+                                width: `${canvasSize.width * scale}px`,
+                                height: `${canvasSize.height * scale}px`,
+                                transition: 'all 0.1s ease-out'
+                            }}
+                        >
+                            <div className="absolute inset-0 origin-top-left" style={{ transform: `scale(${scale})` }}>
+                                <div style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}>
+                                    <svg
+                                        ref={svgRef}
+                                        viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                        className="w-full h-full"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                    >
+                                        <defs>
+                                            <style>{`
+                                                .cls-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                                                .cls-center-label { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 52px; fill: #0f1114; }
+                                                .cls-arrow-text { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 40px; fill: #0f1114; }
+                                            `}</style>
+                                        </defs>
+                                        <rect width={canvasSize.width} height={canvasSize.height} fill="#fff" />
+
+                                        {/* All design content lives at original 1920x1080 coords, scaled to fit canvas */}
+                                        <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                            <text x="960" y="180" className="cls-title">{mainTitle}</text>
+
+                                            {sections.map((section) => (
+                                                <g key={section.id}>
+                                                    <path d={section.path} fill={section.color} />
+                                                    <text x={section.textX} y={section.textY} textAnchor={section.anchor} className="cls-arrow-text">
+                                                        {section.text.split('\n').map((line, i) => (
+                                                            <tspan key={i} x={section.textX} dy={i === 0 ? 0 : "48"}>{line}</tspan>
+                                                        ))}
+                                                    </text>
+                                                </g>
+                                            ))}
+
+                                            <text x="960" y="930" textAnchor="middle" className="cls-center-label">{centerLabel}</text>
+                                        </g>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

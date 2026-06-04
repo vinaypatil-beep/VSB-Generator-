@@ -1,0 +1,355 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Podium Design - Bottom Anchored Fix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"
+        rel="stylesheet">
+    <script src="js/design_system.js"></script>
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .canvas-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .drawing-board {
+            background: white;
+            box-shadow: 0 40px 80px -15px rgba(0, 0, 0, 0.3);
+            transform-origin: center;
+            position: absolute;
+            transition: all 0.3s ease-in-out;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const wrapText = (text, maxChars) => {
+            if (!text) return [];
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = words[0] || "";
+            for (let i = 1; i < words.length; i++) {
+                if ((currentLine + " " + words[i]).length < maxChars) {
+                    currentLine += " " + words[i];
+                } else {
+                    lines.push(currentLine);
+                    currentLine = words[i];
+                }
+            }
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        };
+
+        const TrophyIcon = ({ x, y, id, color }) => (
+            <g transform={`translate(${x}, ${y - 20})`}>
+                <ellipse cx="0" cy="20" rx="60" ry="15" fill="black" opacity="0.05" />
+                <g transform="translate(0, -10)">
+                    <path d="M-60,-110 c-25,0 -30,30 -30,40 c0,15 10,25 30,25 M60,-110 c25,0 30,30 30,40 c0,15 -10,25 -30,25" fill="none" stroke={color || "#94a3b8"} strokeWidth="12" />
+                    <path d="M-60,-125 h120 v20 c0,60 -35,90 -60,90 s-60,-30 -60,-90 z" fill={color || "#94a3b8"} />
+                    <rect x="-20" y="-15" width="40" height="25" fill={color || "#94a3b8"} />
+                    <rect x="-50" y="10" width="100" height="15" fill={color || "#94a3b8"} rx="5" />
+                    <circle r="35" fill="white" transform="translate(0, -70)" />
+                    <text y="-58" textAnchor="middle" fill="#0f1114" style={{ fontSize: '38px', fontWeight: 'bold' }}>{id}</text>
+                </g>
+            </g>
+        );
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [scale, setScale] = useState(1);
+            const containerRef = useRef(null);
+            const svgRef = useRef(null);
+
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const themes = window.DESIGN_THEMES || {};
+            const currentTheme = themes[styleMode] || themes.COURSERA || {
+                fontFamily: "'Source Sans Pro', sans-serif",
+                titleSize: '64px',
+                colors: { primary: '#3b82f6', secondary: '#60a5fa', title: '#1e293b' }
+            };
+
+            const [data, setData] = useState({
+                mainTitle: "How Indra Nooyi Shared Impact",
+                tiers: [
+                    { id: 3, title: "Employees", description: "Personal connection and shared purpose in work.", y: 615, xOffset: -1, color: null },
+                    { id: 1, title: "Investors", description: "Future-proofing the business for long-term growth.", y: 471, xOffset: 0, color: null },
+                    { id: 2, title: "Partners", description: "Building trust and long-term value relationships.", y: 554, xOffset: 1, color: null }
+                ]
+            });
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                setData(prev => ({ ...prev, tiers: prev.tiers.map(t => ({ ...t, color: null })) }));
+            };
+
+            const updateTier = (id, patch) => {
+                setData(prev => ({
+                    ...prev,
+                    tiers: prev.tiers.map(t => t.id === id ? { ...t, ...patch } : t)
+                }));
+            };
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = containerRef.current.offsetWidth - 60;
+                        const h = containerRef.current.offsetHeight - 60;
+                        setScale(Math.max(0.05, Math.min(w / canvasSize.width, h / canvasSize.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                handleResize();
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            const handleExportPNG = () => {
+                html2canvas(svgRef.current, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'podium.png';
+                    a.click();
+                });
+            };
+
+            const handleExportSVG = () => {
+                if (!svgRef.current) return;
+                const svgClone = svgRef.current.cloneNode(true);
+                if (!svgClone.getAttribute('xmlns')) svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                const styleEl = document.createElement('style');
+                styleEl.textContent = `@import url('${currentTheme.fontUrl || ''}'); text { font-family: ${currentTheme.fontFamily}; }`;
+                svgClone.prepend(styleEl);
+                const svgData = new XMLSerializer().serializeToString(svgClone);
+                const blob = new Blob(['<?xml version="1.0" standalone="no"?>\n' + svgData], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "podium.svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            // Design-space podium math (1920x1080 coords)
+            const midX = DESIGN_W / 2;
+            const podiumW = 510;
+            const primary = currentTheme.colors.primary || '#3b82f6';
+            const sideShade = currentTheme.colors.secondary || '#94a3b8';
+
+            return (
+                <div className="flex h-screen">
+                    <aside className="w-[450px] bg-white border-r flex flex-col p-8 overflow-y-auto hide-scrollbar z-20">
+                        <h1 className="text-2xl font-bold text-slate-800 mb-6">PAGE SETUP</h1>
+
+                        <div className="mb-4">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Canvas Size</label>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1920 x 1080
+                                </button>
+                                <button
+                                    onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                    className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                >
+                                    1024 x 720
+                                </button>
+                            </div>
+                        </div>
+
+                        {Object.keys(themes).length > 0 && (
+                            <div className="mb-6">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Style Palette</label>
+                                <div className="flex gap-2 flex-wrap">
+                                    {Object.keys(themes).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {themes[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="space-y-6 flex-grow">
+                            <div>
+                                <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Diagram Title</label>
+                                <input className="w-full p-3 border rounded-lg font-semibold" value={data.mainTitle} onChange={e => setData(prev => ({ ...prev, mainTitle: e.target.value }))} />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(currentTheme.colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {data.tiers.slice().sort((a, b) => a.id - b.id).map((tier) => (
+                                <div key={tier.id} className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                    <span className="text-[10px] font-black text-blue-500 uppercase">Podium {tier.id}</span>
+                                    <input
+                                        className="w-full mt-2 p-2 border rounded font-bold"
+                                        value={tier.title}
+                                        onChange={e => updateTier(tier.id, { title: e.target.value })}
+                                    />
+                                    <textarea
+                                        className="w-full mt-2 p-2 border rounded text-xs h-16"
+                                        value={tier.description}
+                                        onChange={e => updateTier(tier.id, { description: e.target.value })}
+                                    />
+
+                                    {window.THEME_PALETTES && (
+                                        <div style={{ marginTop: '6px' }}>
+                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                    <button key={_c} onClick={() => updateTier(tier.id, { color: _c })} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: tier.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mt-8">
+                            <button onClick={handleExportSVG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-xl transition active:scale-95 text-[10px] uppercase tracking-widest">SVG</button>
+                            <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-xl transition active:scale-95 text-[10px] uppercase tracking-widest">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 canvas-area" ref={containerRef}>
+                        <div
+                            className="drawing-board"
+                            style={{
+                                transform: `scale(${scale})`,
+                                width: `${canvasSize.width}px`,
+                                height: `${canvasSize.height}px`
+                            }}
+                        >
+                            <svg
+                                ref={svgRef}
+                                id="podium-svg"
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                width={canvasSize.width}
+                                height={canvasSize.height}
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="white" />
+
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    <text
+                                        x={midX}
+                                        y="140"
+                                        textAnchor="middle"
+                                        style={{
+                                            fontSize: currentTheme.titleSize || '64px',
+                                            fontWeight: 'bold',
+                                            fill: titleColorOverride || currentTheme.colors.title || '#1e293b',
+                                            fontFamily: currentTheme.fontFamily
+                                        }}
+                                    >
+                                        {data.mainTitle}
+                                    </text>
+
+                                    {/* Podiums */}
+                                    {(() => {
+                                        const tier3 = data.tiers.find(t => t.id === 3) || {};
+                                        const tier1 = data.tiers.find(t => t.id === 1) || {};
+                                        const tier2 = data.tiers.find(t => t.id === 2) || {};
+                                        const c3 = tier3.color || primary;
+                                        const c1 = tier1.color || primary;
+                                        const c2 = tier2.color || primary;
+                                        return (
+                                            <g transform={`translate(${midX}, 0)`}>
+                                                {/* Front faces */}
+                                                <rect x={-podiumW * 1.5} y={615} width={podiumW} height="85" fill={c3} opacity="0.9" />
+                                                <rect x={-podiumW * 0.5} y={471} width={podiumW} height="229" fill={c1} />
+                                                <rect x={podiumW * 0.5} y={554} width={podiumW} height="146" fill={c2} opacity="0.95" />
+
+                                                {/* Top perspectives */}
+                                                <polygon fill={sideShade} points={`${-podiumW * 1.5},615 ${-podiumW * 1.5 + 23},592 ${-podiumW * 0.5 + 23},592 ${-podiumW * 0.5},615`} />
+                                                <polygon fill={sideShade} points={`${-podiumW * 0.5},471 ${-podiumW * 0.5 + 23},448 ${podiumW * 0.5 + 23},448 ${podiumW * 0.5},471`} />
+                                                <polygon fill={sideShade} points={`${podiumW * 0.5},554 ${podiumW * 0.5 + 23},531 ${podiumW * 1.5 + 23},531 ${podiumW * 1.5},554`} />
+                                            </g>
+                                        );
+                                    })()}
+
+                                    {data.tiers.map((tier) => {
+                                        const x = midX + (tier.xOffset * podiumW);
+                                        const trophyColor = tier.color || sideShade;
+                                        const textBaseY = 830;
+
+                                        return (
+                                            <g key={tier.id}>
+                                                <TrophyIcon x={x} y={tier.y + 50} id={tier.id} color={trophyColor} />
+                                                <text x={x} y={textBaseY} textAnchor="middle" fill="#0f1114" style={{ fontSize: '42px', fontWeight: 'bold', fontFamily: currentTheme.fontFamily }}>{tier.title}</text>
+                                                <text x={x} y={textBaseY + 50} textAnchor="middle" fill="#475569" style={{ fontSize: '32px', fontFamily: currentTheme.fontFamily }}>
+                                                    {wrapText(tier.description, 35).map((line, i) => (
+                                                        <tspan key={i} x={x} dy={i === 0 ? "0" : "1.2em"}>{line}</tspan>
+                                                    ))}
+                                                </text>
+                                            </g>
+                                        );
+                                    })}
+                                </g>
+                            </svg>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

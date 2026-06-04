@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Core & Satellite Perfected</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+
+<body class="bg-slate-100 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ICON LIBRARY ---
+        const ICON_LIBRARY = {
+            "FaceThinker": "M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zm0-2a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm-5-8h2v2H7zm8 0h2v2h-2zm-4 4h2v2h-2z M 14,16 C 14,16 16,14 16,12 M 12,16 h 4",
+            "Megaphone": "M2 11h3l7-7v16l-7-7H2v-2zm14-1c0 2.21-1.79 4-4 4V10c2.21 0 4 1.79 4 4z M 18,6 L 20,4 M 18,14 L 20,16 M 21,10 L 23,10",
+            "ChatOff": "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z M 6,6 L 18,18",
+            "Pause": "M9 8h2v8H9z M13 8h2v8h-2z",
+            "UserOpen": "M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z M 4,10 L 2,8 M 20,10 L 22,8",
+            "Hand": "M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v0 2 2 0 0 0-2-2 2 2 0 0 0-2 2v5 M 8,11 v 4 c 0,2 2,4 4,4 h 4 c 2,0 3,-2 3,-4 v -4",
+            "Eye": "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+            "Stillness": "M12 22c4.97 0 9-4.03 9-9s-4.03-9-9-9-9 4.03-9 9 4.03 9 9 9z M 8,12 h 8 M 10,16 h 4 M 11,8 h 2",
+            "Idea": "M9 18h6M10 22h4M15 14a5 5 0 1 0-6 0c0 1.5 1 3 1 4h4c0-1 1-2.5 1-4z",
+            "Target": "M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm0-16c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6 2.69-6 6-6z"
+        };
+
+        const Generator = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            
+            // Add horizontal padding to scale down the diagram so text isn't cut off at edges
+            const HORIZONTAL_PADDING = 150;
+            const contentScale = Math.min((canvasSize.width - HORIZONTAL_PADDING * 2) / 1920, canvasSize.height / 1080);
+            const contentTranslateX = (canvasSize.width - 1920 * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - 1080 * contentScale) / 2;
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+            };
+
+            const [mainTitle, setMainTitle] = useState("Mastering Verbal & Nonverbal Cues");
+            const [leftTitle, setLeftTitle] = useState("Verbal Cues");
+            const [rightTitle, setRightTitle] = useState("Nonverbal Cues");
+
+            const [leftItems, setLeftItems] = useState([
+                { id: 1, title: "Short Phrases", desc: "Use concise phrases for impact", icon: "Megaphone" },
+                { id: 2, title: "Avoid Qualifiers", desc: "Eliminate words like 'just' to strengthen statements", icon: "ChatOff" },
+                { id: 3, title: "Use Pauses", desc: "Create space for emphasis and reflection", icon: "Pause" }
+            ]);
+
+            const [rightItems, setRightItems] = useState([
+                { id: 4, title: "Open Posture", desc: "Conveys confidence and receptiveness", icon: "UserOpen" },
+                { id: 5, title: "Intentional Gestures", desc: "Enhances communication and engagement", icon: "Hand" },
+                { id: 6, title: "Eye Contact", desc: "Builds trust and connection", icon: "Eye" },
+                { id: 7, title: "Stillness", desc: "Emphasizes presence and power", icon: "Stillness" }
+            ]);
+
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            }, [leftItems, rightItems]);
+
+            // --- Layout Engine ---
+            const calculateLayout = () => {
+                const CENTER_X = 960;
+                const CENTER_Y = 580;
+
+                // Radii
+                const HUB_CIRCLE_RADIUS = 110;
+                const HUB_STROKE_WIDTH = 6;
+                // Effective radius where line starts (Circle Edge + Half Stroke)
+                const HUB_EFFECTIVE_RADIUS = HUB_CIRCLE_RADIUS + (HUB_STROKE_WIDTH / 2);
+
+                const SAT_CIRCLE_RADIUS = 50;
+                const SAT_STROKE_WIDTH = 4;
+                const SAT_EFFECTIVE_RADIUS = SAT_CIRCLE_RADIUS + (SAT_STROKE_WIDTH / 2);
+
+                // Horizontal Spread
+                const SATELLITE_DISTANCE_X = 400;
+
+                // --- Left Side Layout ---
+                const leftTotalHeight = leftItems.length * 160;
+                const leftStartY = CENTER_Y - (leftTotalHeight / 2) + 80; // Center visually
+
+                const leftLayout = leftItems.map((item, index) => {
+                    const y = leftStartY + (index * 160);
+                    const iconX = CENTER_X - SATELLITE_DISTANCE_X;
+
+                    // Angle from Center to Satellite
+                    const dx = iconX - CENTER_X;
+                    const dy = y - CENTER_Y;
+                    const angle = Math.atan2(dy, dx);
+
+                    // Start point on Hub Rim
+                    const startX = CENTER_X + Math.cos(angle) * HUB_EFFECTIVE_RADIUS;
+                    const startY = CENTER_Y + Math.sin(angle) * HUB_EFFECTIVE_RADIUS;
+
+                    // End point on Satellite Rim (facing hub)
+                    // We go backwards from the satellite center towards the hub
+                    // Angle from Satellite to Hub is (angle + PI)
+                    const endX = iconX + Math.cos(angle + Math.PI) * SAT_EFFECTIVE_RADIUS;
+                    const endY = y + Math.sin(angle + Math.PI) * SAT_EFFECTIVE_RADIUS;
+
+                    return { ...item, iconX, y, startX, startY, endX, endY };
+                });
+
+                // --- Right Side Layout ---
+                const rightTotalHeight = rightItems.length * 160;
+                const rightStartY = CENTER_Y - (rightTotalHeight / 2) + 80;
+
+                const rightLayout = rightItems.map((item, index) => {
+                    const y = rightStartY + (index * 160);
+                    const iconX = CENTER_X + SATELLITE_DISTANCE_X;
+
+                    const dx = iconX - CENTER_X;
+                    const dy = y - CENTER_Y;
+                    const angle = Math.atan2(dy, dx);
+
+                    const startX = CENTER_X + Math.cos(angle) * HUB_EFFECTIVE_RADIUS;
+                    const startY = CENTER_Y + Math.sin(angle) * HUB_EFFECTIVE_RADIUS;
+
+                    const endX = iconX + Math.cos(angle + Math.PI) * SAT_EFFECTIVE_RADIUS;
+                    const endY = y + Math.sin(angle + Math.PI) * SAT_EFFECTIVE_RADIUS;
+
+                    return { ...item, iconX, y, startX, startY, endX, endY };
+                });
+
+                return { leftLayout, rightLayout, CENTER_X, CENTER_Y, HUB_CIRCLE_RADIUS, SAT_CIRCLE_RADIUS, HUB_STROKE_WIDTH, SAT_STROKE_WIDTH };
+            };
+
+            const { leftLayout, rightLayout, CENTER_X, CENTER_Y, HUB_CIRCLE_RADIUS, SAT_CIRCLE_RADIUS, HUB_STROKE_WIDTH, SAT_STROKE_WIDTH } = calculateLayout();
+
+            // --- Handlers ---
+            const addItem = (side) => {
+                const newItem = { id: Date.now(), title: "New Item", desc: "Description here", icon: "Idea" };
+                if (side === 'left') setLeftItems([...leftItems, newItem]);
+                else setRightItems([...rightItems, newItem]);
+            };
+
+            const removeItem = (side, index) => {
+                if (side === 'left') setLeftItems(leftItems.filter((_, i) => i !== index));
+                else setRightItems(rightItems.filter((_, i) => i !== index));
+            };
+
+            const updateItem = (side, index, field, val) => {
+                const list = side === 'left' ? [...leftItems] : [...rightItems];
+                list[index][field] = val;
+                if (side === 'left') setLeftItems(list);
+                else setRightItems(list);
+            };
+
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('main-svg');
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'core_satellite_generator.png';
+                    a.click();
+                });
+            };
+            const handleDownload = () => {
+                const svg = document.getElementById("main-svg");
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svg);
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const fontStyle = `<style>@import url('${currentTheme.fontUrl}'); .title{ font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${styleMode === 'CMU' ? '90px' : '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; } .desc{font-family:'Source Sans Pro',sans-serif;font-weight:400;}</style>`;
+                source = source.replace('</defs>', `${fontStyle}</defs>`);
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "core_satellite.svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            const IconSelector = ({ value, onChange }) => (
+                <div className="relative inline-block w-full">
+                    <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full p-1 pl-7 border border-slate-300 rounded text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        {Object.keys(ICON_LIBRARY).sort().map(icon => <option key={icon} value={icon}>{icon}</option>)}
+                    </select>
+                    <div className="absolute left-1.5 top-1.5 pointer-events-none text-slate-500">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d={ICON_LIBRARY[value]} /></svg>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="flex h-screen overflow-hidden">
+                    {/* Sidebar */}
+                    <div className="w-[450px] bg-white border-r border-slate-200 flex flex-col shadow-xl z-10">
+                        <div className="p-6 border-b border-slate-100">
+                            <h2 className="text-xl font-bold flex items-center gap-2 text-blue-700">
+                                <i data-lucide="network" className="w-5 h-5"></i>
+                                Core & Satellite
+                            </h2>
+                            {/* Canvas Size Selection */}
+                            <div className="mt-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+                            {/* Style Palette */}
+                            <div className="mt-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                            {/* Main Titles */}
+                            <div className="space-y-3">
+                                <div>
+                                    <label className="text-xs font-bold text-slate-400 uppercase">Main Title</label>
+                                    <textarea rows="2" className="w-full p-2 border rounded text-sm font-bold resize-none" value={mainTitle} onChange={e => setMainTitle(e.target.value)} />
+
+                <div style={{marginTop:'6px'}}>
+                  <label style={{fontSize:'10px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Title Color</label>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:'6px'}}>
+                    {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v,i,a)=>a.indexOf(v)===i).map(c=>(
+                      <button key={c} onClick={()=>setTitleColorOverride(c)} style={{width:20,height:20,borderRadius:'50%',background:c,border:titleColorOverride===c?'2px solid #334155':'2px solid transparent',cursor:'pointer',padding:0,boxShadow:'0 1px 3px rgba(0,0,0,.12)'}} title={c} />
+                    ))}
+                  </div>
+                </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="text-xs font-bold text-slate-400 uppercase">Left Subtitle</label>
+                                        <input className="w-full p-2 border rounded text-xs font-semibold" value={leftTitle} onChange={e => setLeftTitle(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-bold text-slate-400 uppercase">Right Subtitle</label>
+                                        <input className="w-full p-2 border rounded text-xs font-semibold" value={rightTitle} onChange={e => setRightTitle(e.target.value)} />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr className="border-slate-100" />
+
+                            {/* Left List */}
+                            <div>
+                                <div className="flex justify-between items-center mb-2">
+                                    <label className="text-xs font-bold text-blue-600 uppercase">Left Items (Verbal)</label>
+                                    <button onClick={() => addItem('left')} className="text-xs bg-blue-100 text-blue-600 px-2 py-1 rounded hover:bg-blue-200">+ Add</button>
+                                </div>
+                                <div className="space-y-3">
+                                    {leftItems.map((item, i) => (
+                                        <div key={item.id} className="bg-slate-50 p-3 rounded border border-slate-200 relative group">
+                                            <button onClick={() => removeItem('left', i)} className="absolute top-2 right-2 text-slate-300 hover:text-red-500"><i data-lucide="trash-2" className="w-3 h-3"></i></button>
+                                            <div className="flex gap-2 mb-2 pr-6">
+                                                <input className="w-2/3 p-1 border rounded text-sm font-bold" value={item.title} onChange={e => updateItem('left', i, 'title', e.target.value)} />
+                                                <IconSelector value={item.icon} onChange={v => updateItem('left', i, 'icon', v)} />
+                                            </div>
+                                            <textarea className="w-full p-1 border rounded text-xs text-slate-600 resize-none" rows="2" value={item.desc} onChange={e => updateItem('left', i, 'desc', e.target.value)} />
+                                <div style={{marginTop:'6px'}}>
+                                  <span style={{fontSize:'9px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Color</span>
+                                  <div style={{display:'flex',flexWrap:'wrap',gap:'4px'}}>
+                                    {(window.THEME_PALETTES[styleMode]||window.THEME_PALETTES.COURSERA).map(_c=>(
+                                      <button key={_c} onClick={()=>{updateItem('left',i,'color',_c)}} style={{width:18,height:18,borderRadius:'50%',background:_c,border:item.color===_c?'2px solid #1e293b':'2px solid transparent',cursor:'pointer',padding:0,flexShrink:0,boxShadow:'0 1px 3px rgba(0,0,0,.15)'}} title={_c} />
+                                    ))}
+                                  </div>
+                                </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <hr className="border-slate-100" />
+
+                            {/* Right List */}
+                            <div>
+                                <div className="flex justify-between items-center mb-2">
+                                    <label className="text-xs font-bold text-blue-600 uppercase">Right Items (Nonverbal)</label>
+                                    <button onClick={() => addItem('right')} className="text-xs bg-blue-100 text-blue-600 px-2 py-1 rounded hover:bg-blue-200">+ Add</button>
+                                </div>
+                                <div className="space-y-3">
+                                    {rightItems.map((item, i) => (
+                                        <div key={item.id} className="bg-slate-50 p-3 rounded border border-slate-200 relative group">
+                                            <button onClick={() => removeItem('right', i)} className="absolute top-2 right-2 text-slate-300 hover:text-red-500"><i data-lucide="trash-2" className="w-3 h-3"></i></button>
+                                            <div className="flex gap-2 mb-2 pr-6">
+                                                <input className="w-2/3 p-1 border rounded text-sm font-bold" value={item.title} onChange={e => updateItem('right', i, 'title', e.target.value)} />
+                                                <IconSelector value={item.icon} onChange={v => updateItem('right', i, 'icon', v)} />
+                                            </div>
+                                            <textarea className="w-full p-1 border rounded text-xs text-slate-600 resize-none" rows="2" value={item.desc} onChange={e => updateItem('right', i, 'desc', e.target.value)} />
+                                <div style={{marginTop:'6px'}}>
+                                  <span style={{fontSize:'9px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Color</span>
+                                  <div style={{display:'flex',flexWrap:'wrap',gap:'4px'}}>
+                                    {(window.THEME_PALETTES[styleMode]||window.THEME_PALETTES.COURSERA).map(_c=>(
+                                      <button key={_c} onClick={()=>{updateItem('right',i,'color',_c)}} style={{width:18,height:18,borderRadius:'50%',background:_c,border:item.color===_c?'2px solid #1e293b':'2px solid transparent',cursor:'pointer',padding:0,flexShrink:0,boxShadow:'0 1px 3px rgba(0,0,0,.15)'}} title={_c} />
+                                    ))}
+                                  </div>
+                                </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="p-6 border-t border-slate-100 bg-slate-50">
+                            <div className="grid grid-cols-2 gap-4 mt-8">
+                                <button onClick={handleDownload} className=" py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className=" py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all bg-slate-800 hover:bg-slate-900 text-[10px] uppercase tracking-widest text-white">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Preview */}
+                    <div className="flex-1 bg-slate-200 flex items-center justify-center p-8 overflow-hidden">
+                        <div className="bg-white shadow-2xl w-full max-w-[1400px]" style={{ aspectRatio: `${canvasSize.width} / ${canvasSize.height}` }}>
+                            <svg id="main-svg" viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`} className="w-full h-full" preserveAspectRatio="xMidYMid meet">
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .title { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize}; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                                        .sub-title { font-family: ${currentTheme.fontFamily}; fill: ${currentTheme.colors.text}; font-size: ${currentTheme.labelSize}; font-weight: 600; text-anchor: middle; }
+                                        .item-title { font-family: ${currentTheme.fontFamily}; fill: ${currentTheme.colors.text}; font-size: ${currentTheme.labelSize}; font-weight: 600; }
+                                        .item-desc { font-family: ${currentTheme.fontFamily}; fill: ${currentTheme.colors.text}; font-size: 36px; font-weight: 400; opacity: 0.8; }
+                                    `}</style>
+                                    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                                        <feDropShadow dx="3" dy="3" stdDeviation="3" floodOpacity="0.2" />
+                                    </filter>
+                                </defs>
+
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="white" />
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                {/* --- Titles --- */}
+                                <text className="title" x="960" y="150">{mainTitle}</text>
+                                <text className="sub-title" x="500" y="250">{leftTitle}</text>
+                                <text className="sub-title" x="1420" y="250">{rightTitle}</text>
+
+                                {/* --- Central Hub --- */}
+                                <g transform={`translate(${CENTER_X}, ${CENTER_Y})`}>
+                                    <circle cx="5" cy="5" r={HUB_CIRCLE_RADIUS} fill="rgba(0,0,0,0.1)" />
+                                    <circle cx="0" cy="0" r={HUB_CIRCLE_RADIUS} fill="#fff" stroke={currentTheme.colors.accent} strokeWidth={HUB_STROKE_WIDTH} filter="url(#shadow)" />
+                                    {/* Inner Face Icon */}
+                                    <g transform="translate(-50, -50) scale(4.2)">
+                                        <path d={ICON_LIBRARY["FaceThinker"]} fill="none" stroke={currentTheme.colors.primary} strokeWidth="1.5" />
+                                    </g>
+                                </g>
+
+                                {/* --- Left Side --- */}
+                                {leftLayout.map((item, i) => (
+                                    <g key={item.id}>
+                                        {/* Connector Line */}
+                                        <line
+                                            x1={item.startX} y1={item.startY}
+                                            x2={item.endX} y2={item.endY}
+                                            stroke={currentTheme.colors.primary} strokeWidth="2" opacity="0.6"
+                                        />
+                                        {/* Pink Dots */}
+                                        <circle cx={item.endX} cy={item.endY} r="6" fill={currentTheme.colors.secondary} />
+                                        <circle cx={item.startX} cy={item.startY} r="6" fill={currentTheme.colors.secondary} />
+
+                                        {/* Icon Circle */}
+                                        <g transform={`translate(${item.iconX}, ${item.y})`}>
+                                            <circle r={SAT_CIRCLE_RADIUS} fill="#fff" stroke={currentTheme.colors.secondary} strokeWidth={SAT_STROKE_WIDTH} filter="url(#shadow)" />
+                                            <g transform="translate(-24, -24) scale(2)">
+                                                <path d={ICON_LIBRARY[item.icon]} fill="none" stroke={currentTheme.colors.text} strokeWidth="1.5" />
+                                            </g>
+                                        </g>
+
+                                        {/* Text Block (Aligned Right) */}
+                                        <text className="item-title" x={item.iconX - 70} y={item.y - 5} textAnchor="end">{item.title}</text>
+                                        <foreignObject x={item.iconX - 70 - 400} y={item.y + 5} width="400" height="90">
+                                            <div xmlns="http://www.w3.org/1999/xhtml" title={item.desc} style={{
+                                                display: '-webkit-box',
+                                                WebkitLineClamp: 2,
+                                                WebkitBoxOrient: 'vertical',
+                                                overflow: 'hidden',
+                                                textOverflow: 'ellipsis',
+                                                fontFamily: currentTheme.fontFamily,
+                                                fontSize: '36px',
+                                                fontWeight: 400,
+                                                color: currentTheme.colors.text,
+                                                textAlign: 'right',
+                                                opacity: 0.8,
+                                                lineHeight: '1.2',
+                                                margin: 0,
+                                                padding: 0
+                                            }}>
+                                                {item.desc}
+                                            </div>
+                                        </foreignObject>
+                                    </g>
+                                ))}
+
+                                {/* --- Right Side --- */}
+                                {rightLayout.map((item, i) => (
+                                    <g key={item.id}>
+                                        {/* Connector Line */}
+                                        <line
+                                            x1={item.startX} y1={item.startY}
+                                            x2={item.endX} y2={item.endY}
+                                            stroke={currentTheme.colors.primary} strokeWidth="2" opacity="0.6"
+                                        />
+                                        {/* Pink Dots */}
+                                        <circle cx={item.endX} cy={item.endY} r="6" fill={currentTheme.colors.primary} />
+                                        <circle cx={item.startX} cy={item.startY} r="6" fill={currentTheme.colors.primary} />
+
+                                        {/* Icon Circle */}
+                                        <g transform={`translate(${item.iconX}, ${item.y})`}>
+                                            <circle r={SAT_CIRCLE_RADIUS} fill="#fff" stroke={currentTheme.colors.primary} strokeWidth={SAT_STROKE_WIDTH} filter="url(#shadow)" />
+                                            <g transform="translate(-24, -24) scale(2)">
+                                                <path d={ICON_LIBRARY[item.icon]} fill="none" stroke={currentTheme.colors.text} strokeWidth="1.5" />
+                                            </g>
+                                        </g>
+
+                                        {/* Text Block (Aligned Left) */}
+                                        <text className="item-title" x={item.iconX + 70} y={item.y - 5} textAnchor="start">{item.title}</text>
+                                        <foreignObject x={item.iconX + 70} y={item.y + 5} width="400" height="90">
+                                            <div xmlns="http://www.w3.org/1999/xhtml" title={item.desc} style={{
+                                                display: '-webkit-box',
+                                                WebkitLineClamp: 2,
+                                                WebkitBoxOrient: 'vertical',
+                                                overflow: 'hidden',
+                                                textOverflow: 'ellipsis',
+                                                fontFamily: currentTheme.fontFamily,
+                                                fontSize: '36px',
+                                                fontWeight: 400,
+                                                color: currentTheme.colors.text,
+                                                textAlign: 'left',
+                                                opacity: 0.8,
+                                                lineHeight: '1.2',
+                                                margin: 0,
+                                                padding: 0
+                                            }}>
+                                                {item.desc}
+                                            </div>
+                                        </foreignObject>
+                                    </g>
+                                ))}
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Generator />);
+    </script>
+</body>
+
+</html>

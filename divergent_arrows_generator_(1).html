@@ -1,0 +1,594 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Divergent Arrows Generator</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+    <!-- html2canvas for PNG export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        * {
+            font-family: inherit;
+        }
+
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: #a1a1a1;
+        }
+    </style>
+
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-gray-100 h-screen overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        const ARROW_CONFIGS = {
+            3: [
+                { direction: 'left', label: 'Left' },
+                { direction: 'down', label: 'Center' },
+                { direction: 'right', label: 'Right' },
+            ],
+            4: [
+                { direction: 'top-left', label: 'Top Left' },
+                { direction: 'bottom-left', label: 'Bottom Left' },
+                { direction: 'bottom-right', label: 'Bottom Right' },
+                { direction: 'top-right', label: 'Top Right' },
+            ],
+            5: [
+                { direction: 'far-left', label: 'Far Left' },
+                { direction: 'left', label: 'Left' },
+                { direction: 'center', label: 'Center' },
+                { direction: 'right', label: 'Right' },
+                { direction: 'far-right', label: 'Far Right' },
+            ],
+            6: [
+                { direction: 'top-left', label: 'Top Left' },
+                { direction: 'left', label: 'Left' },
+                { direction: 'bottom-left', label: 'Bottom Left' },
+                { direction: 'bottom-right', label: 'Bottom Right' },
+                { direction: 'right', label: 'Right' },
+                { direction: 'top-right', label: 'Top Right' },
+            ],
+        };
+
+        const generateThemeColors = (theme) => [
+            theme.colors.primary,
+            theme.colors.secondary,
+            theme.colors.accent,
+            theme.colors.primary,
+            theme.colors.secondary,
+            theme.colors.accent,
+        ];
+
+        const createInitialArrows = (count, currentTheme) => {
+            const BRAND_COLORS = generateThemeColors(currentTheme);
+            return Array.from({ length: count }, (_, i) => ({
+                id: i + 1,
+                title: ['Use Contrast to\nShow Impact', 'Ground Data\nin Purpose', 'Speak Stakeholder Language', 'Share Credit'][i] || `Title ${i + 1}`,
+                description: ['Highlight before/after,\nrisk/return', 'Start with the why\nbehind your results.', 'Execs: strategy;\nTeams: shared impact;\nPeers: collaboration', 'Emphasize contributions,\nnot just achievements'][i] || `Description ${i + 1}`,
+                color: BRAND_COLORS[i % BRAND_COLORS.length],
+                direction: ARROW_CONFIGS[count][i].direction,
+                label: ARROW_CONFIGS[count][i].label,
+            }));
+        };
+
+        function Icon({ name, size = 20, className = '' }) {
+            const iconRef = useRef(null);
+            useEffect(() => {
+                if (iconRef.current && lucide.icons[name]) {
+                    iconRef.current.innerHTML = '';
+                    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    svg.setAttribute('width', size);
+                    svg.setAttribute('height', size);
+                    svg.setAttribute('viewBox', '0 0 24 24');
+                    svg.setAttribute('fill', 'none');
+                    svg.setAttribute('stroke', 'currentColor');
+                    svg.setAttribute('stroke-width', '2');
+                    svg.setAttribute('stroke-linecap', 'round');
+                    svg.setAttribute('stroke-linejoin', 'round');
+                    svg.innerHTML = lucide.icons[name][2];
+                    iconRef.current.appendChild(svg);
+                }
+            }, [name, size]);
+            return <span ref={iconRef} className={className}></span>;
+        }
+
+        function DivergentArrowsGenerator() {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / 1920, canvasSize.height / 1080);
+            const contentTranslateX = (canvasSize.width - 1920 * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - 1080 * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const [mainTitle, setMainTitle] = useState('Making leadership reporting resonate?');
+            const [arrows, setArrows] = useState(createInitialArrows(4, currentTheme));
+
+            const arrowCount = arrows.length;
+            const canAddArrow = arrowCount < 6;
+            const canRemoveArrow = arrowCount > 3;
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                const NEW_BRAND_COLORS = generateThemeColors(newTheme);
+                setArrows(prev => prev.map((arr, i) => ({
+                    ...arr,
+                    color: NEW_BRAND_COLORS[i % NEW_BRAND_COLORS.length]
+                })));
+            };
+
+            const addArrow = () => {
+                if (!canAddArrow) return;
+                const newCount = arrowCount + 1;
+                const BRAND_COLORS = generateThemeColors(currentTheme);
+                const newArrows = arrows.map((arrow, i) => ({
+                    ...arrow,
+                    direction: ARROW_CONFIGS[newCount][i].direction,
+                    label: ARROW_CONFIGS[newCount][i].label,
+                }));
+                newArrows.push({
+                    id: Date.now(),
+                    title: `Title ${newCount}`,
+                    description: `Description for\narrow ${newCount}`,
+                    color: BRAND_COLORS[(newCount - 1) % BRAND_COLORS.length],
+                    direction: ARROW_CONFIGS[newCount][newCount - 1].direction,
+                    label: ARROW_CONFIGS[newCount][newCount - 1].label,
+                });
+                setArrows(newArrows);
+            };
+
+            const removeArrow = (id) => {
+                if (!canRemoveArrow) return;
+                const newCount = arrowCount - 1;
+                const filteredArrows = arrows.filter(a => a.id !== id);
+                const updatedArrows = filteredArrows.map((arrow, i) => ({
+                    ...arrow,
+                    direction: ARROW_CONFIGS[newCount][i].direction,
+                    label: ARROW_CONFIGS[newCount][i].label,
+                }));
+                setArrows(updatedArrows);
+            };
+
+            const updateArrow = (id, field, value) => {
+                setArrows(arrows.map(a =>
+                    a.id === id ? { ...a, [field]: value } : a
+                ));
+            };
+
+            const getArrowPath = (index, total) => {
+                if (total === 3) {
+                    const centerX = 960;
+                    const baseY = 303.48;
+                    const arrowWidth = 90.84;
+                    const totalWidth = total * arrowWidth;
+                    const startX = centerX - totalWidth / 2;
+                    const x = startX + index * arrowWidth;
+                    if (index === 0) {
+                        return `M${x + arrowWidth},${baseY}v45.42c0,12.54-10.17,22.71-22.71,22.71h-11.35v-42.9l-88.32,88.32,88.32,88.32v-42.9h11.35c62.71,0,113.55-50.84,113.55-113.55v-45.42h-90.84Z`;
+                    } else if (index === 1) {
+                        return `M${x},${baseY}v168.75c0,42.13-16.72,82.54-46.5,112.35l-51.92,51.97,30.29,30.29h-124.91v124.91h124.91l-30.29-30.29,51.92-51.97c29.78-29.81,46.5-70.22,46.5-112.35v-168.75h90.84v168.75c0,42.13,16.72,82.54,46.5,112.35l51.92,51.97-30.29,30.29h124.91v-124.91h-124.91l30.29,30.29-51.92-51.97c-29.78-29.81-46.5-70.22-46.5-112.35v-168.75h-90.84Z`;
+                    } else {
+                        return `M${x},${baseY}v45.42c0,62.71,50.84,113.55,113.55,113.55h11.35v42.9l88.32-88.32-88.32-88.32v42.9h-11.35c-12.54,0-22.71-10.17-22.71-22.71v-45.42h-90.84Z`;
+                    }
+                } else if (total === 4) {
+                    const paths = [
+                        `M744.25,303.48v45.42c0,12.54-10.17,22.71-22.71,22.71h-11.35v-42.9l-88.32,88.32,88.32,88.32v-42.9h11.35c62.71,0,113.55-50.84,113.55-113.55v-45.42h-90.84Z`,
+                        `M948.64,303.48v168.75c0,42.13-16.72,82.54-46.5,112.35l-51.92,51.97,30.29,30.29h-124.91v-124.91l30.38,30.38,51.89-51.94c12.76-12.77,19.93-30.09,19.93-48.15v-168.75h90.84Z`,
+                        `M971.35,303.48v145.2c0,57.22,22.73,112.1,63.19,152.56l35.28,35.28-30.34,30.34h124.91v-124.91l-30.34,30.34-35.28-35.28c-23.42-23.42-36.58-55.19-36.58-88.32v-145.2h-90.84Z`,
+                        `M1084.91,303.48v45.42c0,62.71,50.84,113.55,113.55,113.55h11.35v42.9l88.32-88.32-88.32-88.32v42.9h-11.35c-12.54,0-22.71-10.17-22.71-22.71v-45.42h-90.84Z`,
+                    ];
+                    return paths[index];
+                } else if (total === 5) {
+                    const paths = [
+                        `M594.25,303.48v45.42c0,12.54-10.17,22.71-22.71,22.71h-11.35v-42.9l-88.32,88.32,88.32,88.32v-42.9h11.35c62.71,0,113.55-50.84,113.55-113.55v-45.42h-90.84Z`,
+                        `M798.64,303.48v168.75c0,42.13-16.72,82.54-46.5,112.35l-51.92,51.97,30.29,30.29h-124.91v-124.91l30.38,30.38,51.89-51.94c12.76-12.77,19.93-30.09,19.93-48.15v-168.75h90.84Z`,
+                        `M914.5,303.48v220l-70,70,64.26,64.26h124.91v-124.91l-64.26,64.26,70-70v-223.61h-124.91Z`,
+                        `M1121.35,303.48v145.2c0,57.22,22.73,112.1,63.19,152.56l35.28,35.28-30.34,30.34h124.91v-124.91l-30.34,30.34-35.28-35.28c-23.42-23.42-36.58-55.19-36.58-88.32v-145.2h-90.84Z`,
+                        `M1234.91,303.48v45.42c0,62.71,50.84,113.55,113.55,113.55h11.35v42.9l88.32-88.32-88.32-88.32v42.9h-11.35c-12.54,0-22.71-10.17-22.71-22.71v-45.42h-90.84Z`,
+                    ];
+                    return paths[index];
+                } else if (total === 6) {
+                    const paths = [
+                        `M594.25,303.48v45.42c0,12.54-10.17,22.71-22.71,22.71h-11.35v-42.9l-88.32,88.32,88.32,88.32v-42.9h11.35c62.71,0,113.55-50.84,113.55-113.55v-45.42h-90.84Z`,
+                        `M744.25,303.48v45.42c0,12.54-10.17,22.71-22.71,22.71h-11.35v-42.9l-88.32,88.32,88.32,88.32v-42.9h11.35c62.71,0,113.55-50.84,113.55-113.55v-45.42h-90.84Z`,
+                        `M898.64,303.48v168.75c0,42.13-16.72,82.54-46.5,112.35l-51.92,51.97,30.29,30.29h-124.91v-124.91l30.38,30.38,51.89-51.94c12.76-12.77,19.93-30.09,19.93-48.15v-168.75h90.84Z`,
+                        `M1021.35,303.48v145.2c0,57.22,22.73,112.1,63.19,152.56l35.28,35.28-30.34,30.34h124.91v-124.91l-30.34,30.34-35.28-35.28c-23.42-23.42-36.58-55.19-36.58-88.32v-145.2h-90.84Z`,
+                        `M1134.91,303.48v45.42c0,62.71,50.84,113.55,113.55,113.55h11.35v42.9l88.32-88.32-88.32-88.32v42.9h-11.35c-12.54,0-22.71-10.17-22.71-22.71v-45.42h-90.84Z`,
+                        `M1284.91,303.48v45.42c0,62.71,50.84,113.55,113.55,113.55h11.35v42.9l88.32-88.32-88.32-88.32v42.9h-11.35c-12.54,0-22.71-10.17-22.71-22.71v-45.42h-90.84Z`,
+                    ];
+                    return paths[index];
+                }
+                return '';
+            };
+
+            const getTextPosition = (index, total) => {
+                if (total === 3) {
+                    const positions = [
+                        { x: 500, y: 340, anchor: 'end' },
+                        { x: 960, y: 750, anchor: 'middle' },
+                        { x: 1420, y: 340, anchor: 'start' },
+                    ];
+                    return positions[index];
+                } else if (total === 4) {
+                    const positions = [
+                        { x: 580, y: 360, anchor: 'end' },
+                        { x: 740, y: 700, anchor: 'end' },
+                        { x: 1180, y: 700, anchor: 'start' },
+                        { x: 1340, y: 360, anchor: 'start' },
+                    ];
+                    return positions[index];
+                } else if (total === 5) {
+                    const positions = [
+                        { x: 450, y: 360, anchor: 'end' },
+                        { x: 650, y: 650, anchor: 'end' },
+                        { x: 960, y: 780, anchor: 'middle' },
+                        { x: 1270, y: 650, anchor: 'start' },
+                        { x: 1470, y: 360, anchor: 'start' },
+                    ];
+                    return positions[index];
+                } else if (total === 6) {
+                    const positions = [
+                        { x: 450, y: 360, anchor: 'end' },
+                        { x: 600, y: 560, anchor: 'end' },
+                        { x: 750, y: 760, anchor: 'end' },
+                        { x: 1170, y: 760, anchor: 'start' },
+                        { x: 1320, y: 560, anchor: 'start' },
+                        { x: 1470, y: 360, anchor: 'start' },
+                    ];
+                    return positions[index];
+                }
+                return { x: 500, y: 500, anchor: 'start' };
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('main-svg');
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'divergent_arrows.png';
+                    a.click();
+                });
+            };
+
+            const exportSVG = () => {
+                const target = document.getElementById('main-svg');
+                if (!target) return;
+                const svgElement = target.cloneNode(true);
+                let defs = svgElement.querySelector('defs');
+                if (!defs) {
+                    defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+                    svgElement.insertBefore(defs, svgElement.firstChild);
+                }
+                const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+                style.textContent = `
+                    @import url('${currentTheme.fontUrl}');
+                    text { font-family: ${currentTheme.fontFamily}; }
+                    .svg-text { font-family: ${currentTheme.fontFamily}; }
+                `;
+                defs.appendChild(style);
+
+                const serializer = new XMLSerializer();
+                const svgString = serializer.serializeToString(svgElement);
+                const blob = new Blob([svgString], { type: 'image/svg+xml' });
+                const url = URL.createObjectURL(blob);
+
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'divergent-arrows.svg';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            const renderMultilineText = (text, x, y, fontSize, fontWeight, fill, anchor = 'start') => {
+                const numericFontSize = parseFloat(fontSize);
+                const lines = text.split('\n');
+                const lineHeight = numericFontSize * 1.2;
+                return lines.map((line, i) => (
+                    <text
+                        key={i}
+                        x={x}
+                        y={y + (i * lineHeight)}
+                        textAnchor={anchor}
+                        fill={fill}
+                        fontSize={fontSize}
+                        fontWeight={fontWeight}
+                        className="svg-text"
+                    >
+                        {line}
+                    </text>
+                ));
+            };
+
+            // Scale the preview down so it fits the available screen area.
+            // We pick a single visual scale based on the SELECTED canvas size,
+            // so toggling between 1920x1080 and 1024x720 visibly changes frame size.
+            const previewScale = canvasSize.width === 1920 ? 0.5 : 0.7;
+
+            return (
+                <div className="flex h-screen">
+                    {/* Left Sidebar */}
+                    <div className="w-[350px] bg-white border-r border-gray-200 flex flex-col shadow-lg">
+                        <div className="p-4 border-b border-gray-200 bg-gradient-to-r from-blue-600 to-blue-800">
+                            <h1 className="text-xl font-semibold text-white flex items-center gap-2">
+                                <Icon name="git-branch" size={24} className="text-white" />
+                                Divergent Arrows
+                            </h1>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-4 sidebar">
+
+                            {/* Canvas Size Selection */}
+                            <div className="mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette Selection */}
+                            <div className="mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Main Title */}
+                            <div className="mb-6">
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">Main Title</label>
+                                <textarea
+                                    value={mainTitle}
+                                    onChange={(e) => setMainTitle(e.target.value)}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none"
+                                />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Arrow Count Controls */}
+                            <div className="mb-4">
+                                <div className="flex items-center justify-between mb-3">
+                                    <label className="text-sm font-semibold text-gray-700">Arrows ({arrowCount})</label>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => removeArrow(arrows[arrows.length - 1]?.id)}
+                                            disabled={!canRemoveArrow}
+                                            className="flex items-center gap-1 px-2 py-1 bg-red-100 text-red-600 text-xs rounded hover:bg-red-200 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                            title="Remove last arrow (min 3)"
+                                        >
+                                            <Icon name="minus" size={14} />
+                                        </button>
+                                        <button
+                                            onClick={addArrow}
+                                            disabled={!canAddArrow}
+                                            className="flex items-center gap-1 px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                            title="Add arrow (max 6)"
+                                        >
+                                            <Icon name="plus" size={14} />
+                                            Add
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="text-xs text-gray-500 mb-3">Min: 3 arrows | Max: 6 arrows</div>
+
+                                <div className="space-y-4">
+                                    {arrows.map((arrow, index) => (
+                                        <div key={arrow.id} className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <span className="text-xs font-semibold text-gray-500 uppercase flex items-center gap-2">
+                                                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: arrow.color }}></span>
+                                                    Arrow {index + 1} - {arrow.label}
+                                                </span>
+                                                {canRemoveArrow && (
+                                                    <button onClick={() => removeArrow(arrow.id)} className="p-1 text-red-400 hover:text-red-600" title="Remove this arrow">
+                                                        <Icon name="trash-2" size={14} />
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            <div className="mb-2">
+                                                <label className="text-xs text-gray-500 mb-1 block">Title</label>
+                                                <textarea
+                                                    value={arrow.title}
+                                                    onChange={(e) => updateArrow(arrow.id, 'title', e.target.value)}
+                                                    className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                                                    rows={2}
+                                                    placeholder="Title (use Enter for new line)"
+                                                />
+                                            </div>
+
+                                            <div className="mb-2">
+                                                <label className="text-xs text-gray-500 mb-1 block">Description</label>
+                                                <textarea
+                                                    value={arrow.description}
+                                                    onChange={(e) => updateArrow(arrow.id, 'description', e.target.value)}
+                                                    className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                                                    rows={3}
+                                                    placeholder="Description (use Enter for new line)"
+                                                />
+                                            </div>
+
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <span className="text-xs text-gray-500">Custom:</span>
+                                                <input type="color" value={arrow.color} onChange={e => updateArrow(arrow.id, 'color', e.target.value)} className="w-8 h-8 rounded border-none bg-transparent cursor-pointer" />
+                                            </div>
+
+                                            {window.THEME_PALETTES && (
+                                                <div>
+                                                    <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Theme Colors</span>
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                        {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                            <button key={_c} onClick={() => updateArrow(arrow.id, 'color', _c)} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: arrow.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="p-4 border-t border-gray-200 bg-gray-50">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={exportSVG} className="flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-600 to-blue-800 text-white font-semibold rounded-lg hover:from-blue-700 hover:to-blue-900 transition-all shadow-md text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className="flex items-center justify-center gap-2 px-4 py-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg transition-all shadow-md text-[10px] uppercase tracking-widest">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Right Preview Area */}
+                    <div className="flex-1 bg-gray-200 flex items-center justify-center overflow-auto">
+                        <div
+                            className="bg-white rounded-xl shadow-2xl overflow-hidden"
+                            style={{
+                                width: canvasSize.width,
+                                height: canvasSize.height,
+                                minWidth: canvasSize.width,
+                                minHeight: canvasSize.height,
+                                transform: `scale(${previewScale})`,
+                                transformOrigin: 'center'
+                            }}
+                        >
+                            <svg
+                                id="main-svg"
+                                width={canvasSize.width}
+                                height={canvasSize.height}
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="bg-white"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .svg-text { font-family: ${currentTheme.fontFamily}; }
+                                    `}</style>
+                                </defs>
+                                <rect width={canvasSize.width} height={canvasSize.height} fill="#ffffff" />
+
+                                {/* All design content lives at original 1920x1080 coordinates, scaled to fit canvas */}
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                    {renderMultilineText(mainTitle, 960, 160, currentTheme.titleSize, 600, (titleColorOverride || currentTheme.colors.title), 'middle')}
+
+                                    {arrows.map((arrow, index) => (
+                                        <path
+                                            key={arrow.id}
+                                            d={getArrowPath(index, arrowCount)}
+                                            fill={arrow.color}
+                                        />
+                                    ))}
+
+                                    {arrows.map((arrow, index) => {
+                                        const pos = getTextPosition(index, arrowCount);
+                                        const titleLines = arrow.title.split('\n').length;
+                                        return (
+                                            <g key={`text-${arrow.id}`}>
+                                                {renderMultilineText(arrow.title, pos.x, pos.y, currentTheme.labelSize, 600, currentTheme.colors.text, pos.anchor)}
+                                                {renderMultilineText(
+                                                    arrow.description,
+                                                    pos.x,
+                                                    pos.y + (titleLines * 48) + 10,
+                                                    36,
+                                                    400,
+                                                    currentTheme.colors.text,
+                                                    pos.anchor
+                                                )}
+                                            </g>
+                                        );
+                                    })}
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<DivergentArrowsGenerator />);
+    </script>
+</body>
+
+</html>

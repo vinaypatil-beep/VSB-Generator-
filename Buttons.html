@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Automation in Daily Life</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+    <style>
+        body { font-family: 'Source Sans Pro', sans-serif; background-color: #f1f5f9; height: 100vh; margin: 0; overflow: hidden; }
+        .canvas-container { flex: 1; background-color: #cbd5e1; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+        .slide-preview { background: white; box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.3); position: absolute; transform-origin: center; flex-shrink: 0; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        textarea { resize: none; }
+    </style>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const wrapTextSVG = (text, maxChars = 14) => {
+            if (!text) return [];
+            const rawLines = text.split('\n');
+            const finalLines = [];
+            rawLines.forEach(rawLine => {
+                const words = rawLine.split(' ');
+                let currentLine = "";
+                words.forEach(word => {
+                    if ((currentLine + " " + word).trim().length <= maxChars) {
+                        currentLine = (currentLine + " " + word).trim();
+                    } else {
+                        if (currentLine) finalLines.push(currentLine);
+                        currentLine = word;
+                    }
+                });
+                if (currentLine) finalLines.push(currentLine);
+            });
+            return finalLines;
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('UMGC');
+        const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [canvasConfig, setCanvasConfig] = useState({ width: 1920, height: 1080 });
+            const currentTheme = window.DESIGN_THEMES[styleMode] || window.DESIGN_THEMES['UMGC'];
+
+            const [mainTitle, setMainTitle] = useState("AI-Powered Automation in Daily Life");
+            const [columns, setColumns] = useState([
+                { id: 1, topText: "Customer Service Bot", bottomText: "Process Written Messages", color: window.DESIGN_THEMES['UMGC'].colors.primary },
+                { id: 2, topText: "Warehouse Robot", bottomText: "Read QR Codes", color: window.DESIGN_THEMES['UMGC'].colors.secondary },
+                { id: 3, topText: "Home Assistant", bottomText: "Listen to Commands", color: window.DESIGN_THEMES['UMGC'].colors.primary }
+            ]);
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+            setTitleColorOverride(null);
+                const palette = mode === 'COURSERA' 
+                    ? [newTheme.colors.primary, newTheme.colors.secondary]
+                    : [newTheme.colors.primary, newTheme.colors.secondary, newTheme.colors.accent];
+
+                setColumns(prev => prev.map((col, idx) => ({
+                    ...col,
+                    color: palette[idx % palette.length]
+                })));
+            };
+
+            const [scale, setScale] = useState(0.4); 
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const containerW = containerRef.current.offsetWidth;
+                        const containerH = containerRef.current.offsetHeight;
+                        
+                        const targetW = canvasConfig.width;
+                        const targetH = canvasConfig.height;
+                        
+                        const scaleW = (containerW - 100) / targetW;
+                        const scaleH = (containerH - 100) / targetH;
+                        
+                        setScale(Math.min(scaleW, scaleH));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                handleResize();
+                // Backup call
+                setTimeout(handleResize, 300);
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasConfig.width, canvasConfig.height]);
+
+            const addColumn = () => {
+                if (columns.length < 5) {
+                    const palette = styleMode === 'COURSERA' 
+                        ? [currentTheme.colors.primary, currentTheme.colors.secondary]
+                        : [currentTheme.colors.primary, currentTheme.colors.secondary, currentTheme.colors.accent];
+
+                    setColumns([...columns, { 
+                        id: Date.now(), 
+                        topText: "New Device", 
+                        bottomText: "New Action", 
+                        color: palette[columns.length % palette.length]
+                    }]);
+                }
+            };
+
+            const removeColumn = (id) => {
+                if (columns.length > 1) {
+                    setColumns(columns.filter(c => c.id !== id));
+                }
+            };
+
+            const updateColumn = (id, field, val) => {
+                setColumns(columns.map(c => c.id === id ? { ...c, [field]: val } : c));
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('main-svg');
+                html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a'); a.href = url; a.download = 'Buttons.png'; a.click();
+                });
+            };
+
+            return (
+                <div className="flex h-screen w-full bg-slate-100">
+                    <aside className="w-[450px] bg-white border-r border-slate-200 flex flex-col shadow-2xl z-20 hide-scrollbar overflow-y-auto p-8">
+                        <h1 className="text-2xl font-black text-slate-800 mb-8 uppercase tracking-tighter border-b-4 border-indigo-600 pb-2 inline-block">Button Designer</h1>
+                        <div className="space-y-8">
+                            <div>
+                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-3">Style Palette</label>
+                                <div className="flex gap-3">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button key={mode} onClick={() => applyThemePalette(mode)} className={`flex-1 py-2 px-1 rounded-lg text-[10px] font-black uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg' : 'bg-white border-slate-100 text-slate-400 hover:border-indigo-200'}`}>
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div>
+                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-3">Canvas Size</label>
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-2 px-1 rounded-lg text-[10px] font-black uppercase transition-all border-2 ${canvasConfig.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg' : 'bg-white border-slate-100 text-slate-400 hover:border-indigo-200'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasConfig({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-2 px-1 rounded-lg text-[10px] font-black uppercase transition-all border-2 ${canvasConfig.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg' : 'bg-white border-slate-100 text-slate-400 hover:border-indigo-200'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+                            <section>
+                                <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-2">Main Title</label>
+                                <textarea className="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-xl text-sm font-semibold focus:border-indigo-500 outline-none transition-all" value={mainTitle} onChange={(e) => setMainTitle(e.target.value)} rows="2" />
+                <div style={{marginTop:'6px'}}>
+                  <label style={{fontSize:'10px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Title Color</label>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:'6px'}}>
+                    {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v,i,a)=>a.indexOf(v)===i).map(c=>(
+                      <button key={c} onClick={()=>setTitleColorOverride(c)} style={{width:20,height:20,borderRadius:'50%',background:c,border:titleColorOverride===c?'2px solid #334155':'2px solid transparent',cursor:'pointer',padding:0,boxShadow:'0 1px 3px rgba(0,0,0,.12)'}} title={c} />
+                    ))}
+                  </div>
+                </div>
+                            </section>
+                            <section>
+                                <div className="flex justify-between items-center mb-4">
+                                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Columns</label>
+                                    <button onClick={addColumn} className="bg-indigo-600 text-white px-4 py-2 rounded-lg font-black text-[10px] uppercase tracking-widest hover:bg-indigo-700 transition shadow-md shadow-indigo-100">+ Add Step</button>
+                                </div>
+                                <div className="space-y-5">
+                                    {columns.map((col) => (
+                                        <div key={col.id} className="p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl relative group hover:border-indigo-200 transition-all">
+                                            <button onClick={() => removeColumn(col.id)} className="absolute -top-3 -right-3 w-8 h-8 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition shadow-xl hover:bg-red-600 font-black">Ã—</button>
+                                            <div className="space-y-3">
+                                                <div>
+                                                    <span className="text-[9px] font-black text-slate-300 uppercase block mb-1">Top Box Text</span>
+                                                    <input className="w-full bg-white border-2 border-white rounded-xl p-3 text-xs font-bold focus:border-indigo-500 outline-none transition-all" value={col.topText} onChange={(e) => updateColumn(col.id, 'topText', e.target.value)} />
+                                                </div>
+                                                <div>
+                                                    <span className="text-[9px] font-black text-slate-300 uppercase block mb-1">Bottom Box Text</span>
+                                                    <input className="w-full bg-white border-2 border-white rounded-xl p-3 text-xs focus:border-indigo-500 outline-none transition-all font-medium" value={col.bottomText} onChange={(e) => updateColumn(col.id, 'bottomText', e.target.value)} />
+
+                                <div style={{marginTop:'6px'}}>
+                                  <span style={{fontSize:'9px',fontWeight:700,color:'#94a3b8',textTransform:'uppercase',letterSpacing:'0.5px',display:'block',marginBottom:'4px'}}>Color</span>
+                                  <div style={{display:'flex',flexWrap:'wrap',gap:'4px'}}>
+                                    {(window.THEME_PALETTES[styleMode]||window.THEME_PALETTES.COURSERA).map(_c=>(
+                                      <button key={_c} onClick={()=>{updateColumn(col.id,'color',_c)}} style={{width:18,height:18,borderRadius:'50%',background:_c,border:col.color===_c?'2px solid #1e293b':'2px solid transparent',cursor:'pointer',padding:0,flexShrink:0,boxShadow:'0 1px 3px rgba(0,0,0,.15)'}} title={_c} />
+                                    ))}
+                                  </div>
+                                </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </section>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 mt-12 pt-8 border-t border-slate-100">
+                            <button onClick={() => {
+                                window.downloadEmbeddedSVG(document.getElementById('main-svg'), 'buttons.svg', currentTheme.fontUrl);
+                            }} className="py-4 bg-slate-900 text-white font-black rounded-xl hover:bg-indigo-600 transition-all text-xs uppercase tracking-widest shadow-lg active:scale-95">SVG Export</button>
+                            <button onClick={handleExportPNG} className="py-4 bg-indigo-50 text-indigo-600 border-2 border-indigo-100 font-black rounded-xl hover:bg-indigo-100 transition-all text-xs uppercase tracking-widest active:scale-95">PNG Image</button>
+                        </div>
+                    </aside>
+
+                    <main className="canvas-container" ref={containerRef}>
+                        <div className="slide-preview border-4 border-white relative" style={{ width: `${canvasConfig.width * scale}px`, height: `${canvasConfig.height * scale}px`, background: 'white' }}>
+                            <div className="absolute inset-0 origin-top-left" style={{ transform: `scale(${scale})` }}>
+                                <svg id="main-svg" viewBox={`0 0 ${canvasConfig.width} ${canvasConfig.height}`} width={canvasConfig.width} height={canvasConfig.height} className="bg-white" xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .svg-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 700; text-transform: ${styleMode === 'UMGC' ? 'uppercase' : 'none'}; }
+                                        .svg-text { font-family: ${currentTheme.fontFamily}; font-weight: 700; text-transform: none; }
+                                    `}</style>
+                                    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                        <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+                                    </marker>
+                                </defs>
+                                <rect width="100%" height="100%" fill="white" />
+                                <g transform={canvasConfig.width === 1024 ? "translate(0, 72) scale(0.533333333333)" : undefined}>
+                                <text x="960" y="160" textAnchor="middle" className="svg-title" style={{ fontSize: currentTheme.titleSize, fill: (titleColorOverride || currentTheme.colors.title) }}>{mainTitle}</text>
+                                <g transform={`translate(${960 - (columns.length * 320 + (columns.length - 1) * 80) / 2}, 300)`}>
+                                    {columns.map((col, idx) => {
+                                        const x = idx * 400;
+                                        const topLines = wrapTextSVG(col.topText, 14);
+                                        const botLines = wrapTextSVG(col.bottomText, 14);
+                                        return (
+                                            <g key={col.id} transform={`translate(${x}, 0)`}>
+                                                <rect width="320" height="150" rx="12" fill={col.color} />
+                                                <text x="160" y={75 - (topLines.length - 1) * 20} textAnchor="middle" className="svg-text" style={{ fontSize: '32px', fill: 'white' }}>
+                                                    {topLines.map((line, i) => <tspan key={i} x="160" dy={i === 0 ? 0 : 40}>{line}</tspan>)}
+                                                </text>
+                                                <line x1="160" y1="180" x2="160" y2="280" stroke="#64748b" strokeWidth="2" markerEnd="url(#arrowhead)" />
+                                                <g transform="translate(0, 310)">
+                                                    <rect width="320" height="200" rx="12" fill={col.color} />
+                                                    <text x="160" y={100 - (botLines.length - 1) * 20} textAnchor="middle" className="svg-text" style={{ fontSize: '32px', fill: 'white' }}>
+                                                        {botLines.map((line, i) => <tspan key={i} x="160" dy={i === 0 ? 0 : 40}>{line}</tspan>)}
+                                                    </text>
+                                                </g>
+                                            </g>
+                                        );
+                                    })}
+                                </g>
+                                </g>
+                            </svg>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+

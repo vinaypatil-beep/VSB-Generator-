@@ -1,0 +1,720 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stair Flags Progression - Balanced</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Roboto:wght@700&display=swap"
+        rel="stylesheet">
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        .font-semibold {
+            font-weight: 600;
+        }
+
+        .font-bold {
+            font-family: 'Roboto', sans-serif;
+            font-weight: 700;
+        }
+
+        .file-input {
+            font-size: 10px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+
+        g {
+            transition: transform 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background: #1e293b;
+            width: 800px;
+            max-height: 80vh;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            color: #f8fafc;
+            border: 1px solid #334155;
+        }
+
+        .modal-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e293b;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            background: #0f172a;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            background: #334155;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+        }
+
+        .icon-btn img {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+            filter: brightness(0) invert(1);
+            opacity: 0.9;
+        }
+
+        .icon-btn:hover img {
+            opacity: 1;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 500;
+        }
+
+        .icon-btn:hover .icon-label {
+            color: #ffffff;
+        }
+
+        .modal-search {
+            padding: 16px 24px;
+            border-bottom: 1px solid #334155;
+            background: #1e293b;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #334155;
+            color: #ffffff;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            background: #0f172a;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+        }
+
+        .search-input::placeholder {
+            color: #64748b;
+        }
+
+        .white-filter {
+            filter: brightness(0) invert(1);
+        }
+    </style>
+    <script src="png_export.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="h-screen overflow-hidden">
+    <div id="root" class="h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // ── NEW: Canvas size presets ──
+        const CANVAS_SIZES = {
+            '1920x1080': { width: 1920, height: 1080, label: '1920×1080' },
+            '1024x720': { width: 1024, height: 720, label: '1024×720' },
+        };
+
+        const IconLayers = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const UploadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [searchTerm, setSearchTerm] = useState("");
+            if (!isOpen) return null;
+            const keys = Object.keys(window.ICON_MANIFEST || {}).filter(key => key.toLowerCase().includes(searchTerm.toLowerCase()));
+
+            return (
+                <div className="modal-overlay" style={{ display: 'flex' }} onClick={onClose}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 className="text-xl font-bold">Icon Library</h2>
+                            <button onClick={onClose} className="text-gray-400 hover:text-white text-2xl">&times;</button>
+                        </div>
+                        <div className="modal-search">
+                            <input type="text" placeholder="Search icons..." className="search-input" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} autoFocus />
+                        </div>
+                        <div className="modal-body">
+                            <div className="icon-grid">
+                                {keys.length > 0 ? keys.map(filename => (
+                                    <div key={filename} className="icon-btn" onClick={() => onSelect(filename)}>
+                                        <div dangerouslySetInnerHTML={{ __html: window.ICON_MANIFEST[filename].replace('<svg', '<svg width="32" height="32" fill="white" stroke="white"') }} className="white-filter" />
+                                        <div className="icon-label">{filename.replace('.svg', '')}</div>
+                                    </div>
+                                )) : <div className="col-span-full text-center text-gray-400 py-8">No icons found</div>}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            // ── NEW: canvas size state ──
+            const [canvasSizeKey, setCanvasSizeKey] = useState('1920x1080');
+            const canvas = CANVAS_SIZES[canvasSizeKey];
+            const CANVAS_W = canvas.width;
+            const CANVAS_H = canvas.height;
+            const S = CANVAS_W / 1920;
+            const CONTENT_OFFSET_Y = (CANVAS_H - 1080 * S) / 2;
+
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                const newTheme = window.DESIGN_THEMES[mode];
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+
+                setSteps(prev => prev.map((step, idx) => {
+                    let stepColor, stepTextColor, stepShadowFill;
+                    if (mode === 'CSP') {
+                        const cspPal = [newTheme.colors.primary, newTheme.colors.secondary, "#1c496d", "#003055", "#0f2e46", "#00255d"];
+                        stepColor = cspPal[idx % cspPal.length];
+                        stepTextColor = "#ffffff";
+                        stepShadowFill = "#001a3f";
+                    } else if (mode === 'UMGC') {
+                        const umgcPal = ["#008484", "#DA1A32", "#FDBF38", "#310101", "#000000"];
+                        const umgcShadows = ["#005a5a", "#8b1122", "#c5921f", "#000000", "#000000"];
+                        stepColor = umgcPal[idx % umgcPal.length];
+                        stepTextColor = (idx === 2) ? "#0f1114" : "#ffffff";
+                        stepShadowFill = umgcShadows[idx % umgcShadows.length];
+                    } else if (mode === 'CMU') {
+                        const cmuPal = ["#6A0032", "#FFC82E", "#07272D", "#8DB9CA", "#000000"];
+                        const cmuShadows = ["#4D0023", "#C49A21", "#021114", "#6690A3", "#000000"];
+                        stepColor = cmuPal[idx % cmuPal.length];
+                        stepTextColor = "#ffffff";
+                        stepShadowFill = cmuShadows[idx % cmuShadows.length];
+                    } else if (mode === 'STEVENS') {
+                        const stevensPal = ["#A32638", "#8A1F2E", "#A32638", "#8A1F2E", "#6B1622"];
+                        const stevensShadows = ["#6B1622", "#4D1018", "#6B1622", "#4D1018", "#4D1018"];
+                        stepColor = stevensPal[idx % stevensPal.length] || stevensPal[0];
+                        stepTextColor = "#ffffff";
+                        stepShadowFill = stevensShadows[idx % stevensShadows.length] || stevensShadows[0];
+                    } else {
+                        const courseraPal = ["#86b7ff", "#3f8dff", "#0056d2", "#003584", "#00255d"];
+                        const courseraShadows = [null, "#0a68c6", "#004d99", "#001e4f", "#001a3f"];
+                        stepColor = courseraPal[idx % courseraPal.length];
+                        stepTextColor = idx === 0 ? "#0f1114" : "#ffffff";
+                        stepShadowFill = courseraShadows[idx % courseraShadows.length];
+                    }
+                    return { ...step, color: stepColor, textColor: stepTextColor, shadowFill: stepShadowFill };
+                }));
+            };
+
+            const [mainTitle, setMainTitle] = useState("Mastering Prompting Techniques");
+            const [steps, setSteps] = useState([
+                {
+                    id: 1, title: "Identify Error", color: "#86b7ff", textColor: "#0f1114",
+                    pathType: "notch", baseY: 848.79, baseH: 93.34,
+                    textX: 295, textY: 907, badgeX: 219, badgeY: 907, iconX: 257, iconY: 759,
+                    uploadedIcon: null, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5,
+                    iconPath: (<g transform="translate(18, -11)"><path d="M240.57,751.85v-16.63h-40.65v48.04h22.17M251.66,748.15v-20.33c0-2.04-1.65-3.7-3.7-3.7h-16.44c-1.96-4.48-6.38-7.37-11.27-7.37s-9.31,2.89-11.27,7.37h-16.45c-2.04,0-3.7,1.65-3.7,3.7v62.83c0,2.04,1.65,3.7,3.7,3.7h33.26M211.01,746.3h18.48M211.01,757.39h18.48M211.01,768.48h11.09M233.18,777.83c0,9.24,7.49,16.74,16.74,16.74s16.74-7.49,16.74-16.74-7.49-16.74-16.74-16.74-16.74,7.49-16.74,16.74ZM273.83,801.74l-12-12" fill="none" stroke="#000" strokeWidth="3" /></g>)
+                },
+                {
+                    id: 2, title: "Adjust Prompt", color: "#3f8dff", textColor: "#fff",
+                    shadowPath: "M450.12,825.1l38.78,24.15h116.34l-38.78-24.15h-116.34Z", shadowFill: "#0a68c6",
+                    pathType: "rect", baseY: 730.65, baseH: 94.46,
+                    textX: 590, textY: 790, badgeX: 514, badgeY: 790, iconX: 552, iconY: 640,
+                    uploadedIcon: null, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5,
+                    iconPath: (<g transform="translate(25, 8)"><path d="M515.12,605.65c0,5.1,4.14,9.24,9.24,9.24s9.24-4.14,9.24-9.24-4.14-9.24-9.24-9.24-9.24,4.14-9.24,9.24ZM529.17,629.69c-1.1,0-2.15-.49-2.85-1.34l-7.13-7.97c-1.21-1.32-2.99-1.98-4.77-1.76-1.78.22-3.34,1.29-4.19,2.86l-12.9,23.95c-.45.83-.69,1.77-.68,2.72v11.63l-6.81,13.6c-1.37,2.74-.26,6.07,2.48,7.44,2.74,1.37,6.07.26,7.44-2.48l7.39-14.78c.38-.77.58-1.61.58-2.47v-6.28l6.54,1.19c2.2.39,3.95,2.07,4.43,4.25l2.1,9.44c.72,2.93,3.64,4.74,6.58,4.09,2.94-.65,4.82-3.54,4.23-6.49l-2.1-9.46c-1.44-6.53-6.67-11.56-13.25-12.75l-5.59-1.01,5.62-10.45c3.19,4.43,8.29,7.08,13.75,7.15h9.08c3.06,0,5.54-2.48,5.54-5.54s-2.48-5.54-5.54-5.54h-9.98ZM493.79,633.64c-1.03,1.76-3.29,2.36-5.06,1.33l-3.17-1.87c-.85-.49-1.47-1.3-1.72-2.25-.25-.95-.12-1.96.38-2.81l10.25-17.55c1.03-1.76,3.29-2.36,5.06-1.33l3.19,1.87c1.76,1.03,2.35,3.29,1.32,5.06l-10.25,17.55ZM515.12,675.86l-5.54,5.54h59.12M566.86,596.43l-6.15,9.24c-.8,1.2-1.23,2.62-1.24,4.06v11.33c0,1.96-.78,3.84-2.17,5.23l-3.06,3.06c-1.39,1.39-2.16,3.27-2.17,5.23v17.23c0,4.35-5.75,11.58-10.57,14.82" fill="none" stroke="#000" strokeWidth="3" /></g>)
+                },
+                {
+                    id: 3, title: "Add Examples", color: "#0056d2", textColor: "#fff",
+                    shadowPath: "M745,706.52l38.78,24.15h116.34l-38.78-24.15h-116.34Z", shadowFill: "#004d99",
+                    pathType: "rect", baseY: 612.08, baseH: 94.46,
+                    textX: 885, textY: 671, badgeX: 809, badgeY: 671, iconX: 847, iconY: 520,
+                    uploadedIcon: null, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5,
+                    iconPath: (<g transform="translate(25, 16)"><path d="M861.74,513.19v33.34c0,2.02-1.62,3.66-3.64,3.7-20.08.59-37.02,6.12-37.02,12.86,0-6.74-16.94-12.27-37.02-12.88-2.02-.03-3.64-1.68-3.64-3.7v-53.58c0-.99.4-1.94,1.1-2.64s1.66-1.08,2.65-1.06c20.02.62,36.9,6.15,36.9,12.87M789.67,505.79c8.24.44,16.35,2.21,24.02,5.25M789.67,518.38c8.24.43,16.35,2.21,24.02,5.24M789.67,530.96c8.24.43,16.35,2.2,24.02,5.24M821.09,502.1v60.52M854.35,500.25c.02-5.64-4.2-10.4-9.81-11.06-5.61-.65-10.81,3.01-12.08,8.51-1.27,5.5,1.78,11.08,7.11,12.96v4.37h7.39v-4.37c4.42-1.55,7.38-5.73,7.39-10.41ZM839.57,522.43h7.39M841.41,529.82h3.7M843.26,481.77v-3.7M856.33,487.19l2.61-2.61M830.2,487.19l-2.62-2.61" fill="none" stroke="#000" strokeWidth="3" /></g>)
+                },
+                {
+                    id: 4, title: "Break Down", color: "#003584", textColor: "#fff",
+                    shadowPath: "M1039.88,586.94l38.78,24.15h116.34l-38.78-24.15h-116.34Z", shadowFill: "#001e4f",
+                    pathType: "rect", baseY: 491.5, baseH: 94.46,
+                    textX: 1180, textY: 550, badgeX: 1104, badgeY: 550, iconX: 1142, iconY: 400,
+                    uploadedIcon: null, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5,
+                    iconPath: (<g transform="translate(41, -13)"><path d="M1135.22,400.21c-2.99-2.87-3.19-7.59-.43-10.7,2.75-3.1,7.47-3.47,10.67-.84.23.2.44.42.64.64.77.76,1.37,1.68,1.77,2.68.24.62.78,1.07,1.42,1.21.65.15,1.32-.05,1.79-.51l6.01-6.04c.72-.74,1.12-1.73,1.11-2.76-.01-1.03-.43-2.02-1.17-2.74h0l-6.33-6.29c1.31-.34,2.51-1.02,3.47-1.98,2.99-3.09,2.95-8-.09-11.03-3.04-3.04-7.95-3.08-11.03-.96.96-1.64,2.15-1.98,3.47l-6.31-6.31c-1.5-1.54-3.96-1.56-5.5-.06h0l-5.6,5.6c-.41.41-.61.99-.54,1.56.07.59.39,1.11.88,1.44,2.39,1.45,3.81,4.09,3.7,6.88-.11,2.8-1.72,5.32-4.21,6.59-2.49,1.27-5.48,1.09-7.8-.47-.49-.31-.95-.68-1.36-1.1-.36-.37-.68-.78-.96-1.22-.33-.49-.85-.81-1.44-.88-.58-.06-1.15.14-1.57.54l-5.62,5.58c-1.51,1.54-1.48,4,.05,5.51l22.24,22.24c1.51,1.53,3.97,1.56,5.51.05l6.01-6.03c.46-.46.65-1.13.51-1.76-.14-.65-.59-1.18-1.21-1.43-.99-.4-1.89-1-2.65-1.75ZM1073.71,433.77c39.67,13.22,26.44,13.22,71.78-9.44-2.61-3.51-7.14-5.02-11.33-3.78l-16.32,5.16M1073.71,412.76h11.33c8.89,0,15.11,7.56,17,7.56h13.22c3.78,0,3.78,7.56,0,7.56h-20.78M1086.61,412.84s4.03,12.98-12.9,12.98M1128.03,422.49l4.75,8.36M1113.9,427.87l4.25,10.67M1102.43,420.32c-.73,2.47-.73,5.09,0,7.56" fill="none" stroke="#000" strokeWidth="3" /></g>)
+                },
+                {
+                    id: 5, title: "Iterate", color: "#00255d", textColor: "#fff",
+                    shadowPath: "M1334.75,467.36l38.78,24.15h116.34l-38.78-24.15h-116.34Z", shadowFill: "#001a3f",
+                    pathType: "arrow", baseY: 372.92, baseH: 94.46,
+                    textX: 1475, textY: 431, badgeX: 1399, badgeY: 431, iconX: 1437, iconY: 281,
+                    uploadedIcon: null, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5,
+                    iconPath: (<g transform="translate(38, 11)"><path d="M1368.34,281.9c0,8.94,7.25,16.19,16.19,16.19s16.19-7.25,16.19-16.19-7.25-16.19-16.19-16.19-16.19,7.25-16.19,16.19ZM1376.43,281.9c0,4.47,3.62,8.1,8.1,8.1s8.1-3.62,8.1-8.1-3.62-8.1-8.1-8.1-8.1,3.62-8.1,8.1ZM1385.07,257.62c10.28-12.61,27.38-17.4,42.7-11.94,15.33,5.45,25.57,19.96,25.57,36.23s-10.24,30.78-25.57,36.23c-15.33,5.45-32.43.67-42.7-11.94M1416.91,290l-6.07-8.1,6.07-8.1M1437.15,281.9h-26.31" fill="none" stroke="#000" strokeWidth="3" /></g>)
+                }
+            ]);
+
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [activeIdx, setActiveIdx] = useState(null);
+
+            const openModal = (idx) => { setActiveIdx(idx); setIsModalOpen(true); };
+
+            const handleLibraryIconSelect = (filename) => {
+                const rawContent = window.ICON_MANIFEST[filename];
+                if (!rawContent) return;
+                const processed = rawContent
+                    .replace(/<\?xml.*?\?>/gi, '')
+                    .replace(/<!DOCTYPE[^>]*>/gi, '')
+                    .replace(/fill="(?!none)[^"]*"/gi, 'fill="none"')
+                    .replace(/stroke="[^"]*"/gi, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/gi, '')
+                    .replace(/width="[^"]*"/gi, '')
+                    .replace(/height="[^"]*"/gi, '')
+                    .replace('<svg', '<svg width="24" height="24"');
+
+                setSteps(prev => prev.map((s, i) => i === activeIdx ? { ...s, libraryIcon: processed, uploadedIcon: null } : s));
+                setIsModalOpen(false);
+            };
+
+            const clearIcon = (idx) => setSteps(prev => prev.map((s, i) => i === idx ? { ...s, libraryIcon: null, uploadedIcon: null } : s));
+            const updateIconScale = (idx, scale) => setSteps(prev => prev.map((s, i) => i === idx ? { ...s, iconScale: scale } : s));
+            const updateIconStrokeWidth = (idx, scale) => setSteps(prev => prev.map((s, i) => i === idx ? { ...s, iconStrokeWidth: scale } : s));
+
+            const svgRef = useRef(null);
+
+            const X_STEP = 295;
+            const Y_STEP = -118.5;
+            const MAX_STEPS = 5;
+
+            const calculateCenterOffset = (count) => {
+                const stepWidth = 450;
+                const stepShift = 295;
+                const startX = 155.25;
+                const totalWidth = ((count - 1) * stepShift) + stepWidth;
+                const groupCenterX = startX + (totalWidth / 2);
+                const targetCenterX = 1920 / 2;
+                return targetCenterX - groupCenterX;
+            };
+
+            const centerOffset = calculateCenterOffset(steps.length);
+
+            const getDefaultIcon = () => (
+                <g transform="translate(25, 25)">
+                    <circle cx="25" cy="25" r="15" fill="none" stroke="#000" strokeWidth="3" />
+                    <line x1="25" y1="18" x2="25" y2="32" stroke="#000" strokeWidth="3" />
+                    <line x1="18" y1="25" x2="32" y2="25" stroke="#000" strokeWidth="3" />
+                </g>
+            );
+
+            const addStep = () => {
+                if (steps.length >= MAX_STEPS) return;
+                const newId = steps.length + 1;
+                const lastStep = steps[steps.length - 1];
+                const colorIndex = (newId - 1);
+                let stepColor, stepTextColor, stepShadowFill;
+
+                if (styleMode === 'CSP') {
+                    const cspPal = [currentTheme.colors.primary, currentTheme.colors.secondary, "#1c496d", "#003055", "#0f2e46", "#00255d"];
+                    stepColor = cspPal[colorIndex % cspPal.length];
+                    stepTextColor = "#ffffff";
+                    stepShadowFill = "#001a3f";
+                } else if (styleMode === 'UMGC') {
+                    const umgcPal = ["#008484", "#DA1A32", "#FDBF38", "#310101", "#000000"];
+                    const umgcShadows = ["#005a5a", "#8b1122", "#c5921f", "#000000", "#000000"];
+                    stepColor = umgcPal[colorIndex % umgcPal.length];
+                    stepTextColor = (colorIndex % umgcPal.length === 2) ? "#0f1114" : "#ffffff";
+                    stepShadowFill = umgcShadows[colorIndex % umgcShadows.length];
+                } else {
+                    const courseraPal = ["#86b7ff", "#3f8dff", "#0056d2", "#003584", "#00255d"];
+                    const courseraShadows = [null, "#0a68c6", "#004d99", "#001e4f", "#001a3f"];
+                    stepColor = courseraPal[colorIndex % courseraPal.length];
+                    stepTextColor = colorIndex === 0 ? "#0f1114" : "#ffffff";
+                    stepShadowFill = courseraShadows[colorIndex % courseraShadows.length];
+                }
+
+                const newStep = {
+                    id: newId, title: "New Step", color: stepColor, textColor: stepTextColor, shadowFill: stepShadowFill,
+                    pathType: "arrow", baseY: lastStep.baseY + Y_STEP, baseH: 94.46,
+                    textX: lastStep.textX + X_STEP, textY: lastStep.textY + Y_STEP,
+                    badgeX: lastStep.badgeX + X_STEP, badgeY: lastStep.badgeY + Y_STEP,
+                    iconX: lastStep.iconX + X_STEP, iconY: lastStep.iconY + Y_STEP,
+                    uploadedIcon: null, libraryIcon: null, iconScale: 3, iconStrokeWidth: 1.5,
+                    iconPath: getDefaultIcon(),
+                    shadowPath: `M${(lastStep.textX + X_STEP) - 140},${(lastStep.textY + Y_STEP) + 36} l38.78,24.15 h116.34 l-38.78-24.15 h-116.34 Z`
+                };
+
+                const updatedSteps = steps.map((s, i) => (i === steps.length - 1) ? { ...s, pathType: "rect" } : s);
+                setSteps([...updatedSteps, newStep]);
+            };
+
+            const removeStep = () => {
+                if (steps.length <= 1) return;
+                const newSteps = steps.slice(0, -1);
+                const lastIdx = newSteps.length - 1;
+                if (lastIdx > 0) newSteps[lastIdx].pathType = "arrow";
+                setSteps(newSteps);
+            };
+
+            const wrapText = (text) => {
+                const maxChars = 20;
+                const words = text.split(" ");
+                const lines = [];
+                let currentLine = words[0];
+                for (let i = 1; i < words.length; i++) {
+                    if (currentLine.length + words[i].length + 1 <= maxChars) currentLine += " " + words[i];
+                    else { lines.push(currentLine); currentLine = words[i]; }
+                }
+                lines.push(currentLine);
+                return lines;
+            };
+
+            const handleText = (index, val) => setSteps(prev => prev.map((s, i) => i === index ? { ...s, title: val } : s));
+
+            const handleIconUpload = (index, e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => setSteps(prev => prev.map((s, i) => i === index ? { ...s, uploadedIcon: reader.result, libraryIcon: null } : s));
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const buildExportStyle = () => `
+                @import url('${currentTheme.fontUrl}');
+                .cls-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize || '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                .cls-step-text { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 40px; }
+                .cls-badge-num { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: 40px; fill: #0f1114; }
+            `;
+
+            const handleExportPNG = () => {
+                const target = svgRef.current;
+                const svgClone = target.cloneNode(true);
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                svgClone.prepend(styleEl);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const container = document.createElement('div');
+                container.style.position = 'absolute';
+                container.style.left = '-9999px';
+                container.appendChild(svgClone);
+                document.body.appendChild(container);
+
+                html2canvas(svgClone, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(canvas2 => {
+                    document.body.removeChild(container);
+                    const url = canvas2.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `stair_flags_progression_${CANVAS_W}x${CANVAS_H}.png`;
+                    a.click();
+                });
+            };
+
+            const downloadSVG = () => {
+                const svgClone = svgRef.current.cloneNode(true);
+                const styleEl = document.createElement('style');
+                styleEl.textContent = buildExportStyle();
+                svgClone.prepend(styleEl);
+                svgClone.setAttribute('width', CANVAS_W);
+                svgClone.setAttribute('height', CANVAS_H);
+
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svgClone);
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `stair_flags_progression_${CANVAS_W}x${CANVAS_H}.svg`;
+                link.click();
+            };
+
+            const getDynamicPaths = (step, linesCount) => {
+                const lineHeight = 45;
+                const extraHeight = Math.max(0, (linesCount - 1) * lineHeight);
+                const h = step.baseH + extraHeight;
+                const hNotch = h / 2;
+                let path = "";
+                if (step.pathType === "notch") {
+                    path = `M155.25,848.79 h450 v${h} H155.25 l13.35 -${hNotch} -13.35 -${hNotch} Z`;
+                } else if (step.pathType === "arrow") {
+                    const startX = step.textX - 140;
+                    path = `M${startX},${step.baseY} h407.14 l42.86,${hNotch} -42.86,${hNotch} h-407.14 v-${h} Z`;
+                } else {
+                    path = `M${step.textX - 140},${step.baseY} h450 v${h} h-450 v-${h} Z`;
+                }
+                return { path, extraHeight };
+            };
+
+            return (
+                <div className="flex h-full">
+                    <div className="w-[400px] bg-white border-r border-slate-200 flex flex-col z-10 shadow-xl shrink-0">
+                        <div className="p-6 border-b border-slate-100">
+                            <h1 className="text-xl font-bold text-slate-800">Card Generator</h1>
+
+                            {/* ── NEW: Canvas Size Toggle ── */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(CANVAS_SIZES).map(key => (
+                                        <button
+                                            key={key}
+                                            onClick={() => setCanvasSizeKey(key)}
+                                            className={`flex-1 py-1.5 px-2 rounded text-[10px] font-extrabold uppercase transition-all border-2 ${canvasSizeKey === key ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {CANVAS_SIZES[key].label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="flex gap-2 mt-4">
+                                <button onClick={addStep} disabled={steps.length >= MAX_STEPS} className="flex-1 bg-blue-600 text-white py-2 rounded text-sm font-bold hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition shadow-sm">+ Add Step</button>
+                                <button onClick={removeStep} disabled={steps.length <= 1} className="flex-1 bg-red-100 text-red-600 py-2 rounded text-sm font-bold hover:bg-red-200 disabled:opacity-50 transition shadow-sm">- Remove</button>
+                            </div>
+                            <p className="text-xs text-center mt-2 text-slate-400">Max 5 Steps</p>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                            <div>
+                                <label className="block text-xs font-bold text-blue-600 uppercase mb-2">Main Title</label>
+                                <textarea value={mainTitle} onChange={(e) => setMainTitle(e.target.value)} className="w-full p-2 border rounded text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none" rows="2" />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                            {steps.map((step, i) => (
+                                <div key={step.id} className="space-y-3 bg-slate-50 p-4 rounded border border-slate-200">
+                                    <div className="flex justify-between items-center border-b pb-2 mb-2">
+                                        <h3 className="text-xs font-bold text-slate-700 uppercase">Step {step.id}</h3>
+                                        <div className="w-4 h-4 rounded-full" style={{ backgroundColor: step.color }}></div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] text-slate-500 uppercase mb-1">Text (40px)</label>
+                                        <textarea value={step.title} onChange={(e) => handleText(i, e.target.value)} className="w-full p-2 border rounded text-sm font-semibold" rows="2" />
+                                    </div>
+                                    <div className="pt-1">
+                                        <label className="block text-[10px] text-slate-500 uppercase mb-1">Icon</label>
+                                        <div className="space-y-4">
+                                            {(step.libraryIcon || step.uploadedIcon) ? (
+                                                <div className="space-y-2">
+                                                    <div className="flex items-center gap-2 bg-white p-2 rounded border">
+                                                        <div className="w-10 h-10 border rounded flex items-center justify-center p-1 bg-slate-50 overflow-hidden">
+                                                            {step.libraryIcon ? <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(step.libraryIcon, step.iconStrokeWidth || iconStrokeWidth) }} className="w-full h-full text-blue-600" /> : <img src={step.uploadedIcon} className="w-full h-full object-contain" />}
+                                                        </div>
+                                                        <button onClick={() => openModal(i)} className="text-[10px] text-blue-500 hover:underline font-bold uppercase transition">Change</button>
+                                                        <button onClick={() => clearIcon(i)} className="text-[10px] text-red-500 hover:underline font-bold uppercase px-2 transition">Remove</button>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 px-1">
+                                                        <label className="text-[10px] text-gray-400 font-bold uppercase">Scale</label>
+                                                        <input type="range" min="1" max="6" step="0.1" value={step.iconScale || 3} onChange={(e) => updateIconScale(i, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-500" />
+                                                        <span className="text-[10px] text-gray-500 w-8">{(step.iconScale || 3).toFixed(1)}x</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 px-1" style={{ marginTop: '4px' }}>
+                                                        <label className="text-[10px] text-gray-400 font-bold uppercase" style={{ minWidth: '36px' }}>Stroke</label>
+                                                        <input type="range" min="0.5" max="6" step="0.5" value={step.iconStrokeWidth || 1.5} onChange={(e) => updateIconStrokeWidth(i, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-500" />
+                                                        <span className="text-[10px] text-gray-500 w-8">{step.iconStrokeWidth || 1.5}</span>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    <div className="flex gap-2">
+                                                        <button onClick={() => openModal(i)} className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-1.5 rounded cursor-pointer font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1 uppercase"><IconLayers /> Library</button>
+                                                        <label className="flex-1 bg-white border border-blue-200 text-blue-600 text-[10px] py-1.5 rounded cursor-pointer font-bold hover:bg-blue-50 transition flex items-center justify-center gap-1 uppercase">
+                                                            <UploadIcon /> Upload
+                                                            <input type="file" className="hidden" onChange={(e) => handleIconUpload(i, e)} />
+                                                        </label>
+                                                    </div>
+                                                    <div style={{ marginTop: '6px' }}>
+                                                        <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                            {((window.THEME_PALETTES || {})[styleMode] || (window.THEME_PALETTES || {}).COURSERA || []).map(_c => (
+                                                                <button key={_c} onClick={() => setSteps(prev => prev.map(s => s.id === step.id ? { ...s, color: _c } : s))} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: step.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="p-4 border-t bg-slate-50">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={downloadSVG} className="py-3 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-colors shadow-md text-[10px] uppercase tracking-widest">SVG</button>
+                                <button onClick={handleExportPNG} className="py-3 bg-slate-800 text-white rounded-lg font-bold hover:bg-slate-900 transition-colors shadow-md text-[10px] uppercase tracking-widest">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 bg-slate-200 flex items-center justify-center p-8 overflow-hidden relative">
+                        <div className="w-full h-full overflow-auto bg-slate-200 flex justify-center items-center shadow-inner">
+                            {/* ── MODIFIED: preview frame uses current canvas size ── */}
+                            <div className="h-full max-h-full bg-white shadow-2xl rounded-sm shrink-0" style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}>
+                                <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} className="h-full w-auto block" preserveAspectRatio="xMidYMid meet">
+                                    <defs>
+                                        <style>{`
+                                            @import url('${currentTheme.fontUrl}');
+                                            .cls-title { font-family: ${currentTheme.titleFontFamily || currentTheme.fontFamily}; font-weight: 600; font-size: ${currentTheme.titleSize || '96px'}; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                                            .cls-step-text { font-family: ${currentTheme.fontFamily}; font-weight: 600; font-size: 40px; }
+                                            .cls-badge-num { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: 40px; fill: #0f1114; }
+                                            filter#shadow { filter: drop-shadow(5px 5px 5px rgba(0,0,0,0.3)); }
+                                        `}</style>
+                                    </defs>
+
+                                    {/* Full-canvas background */}
+                                    <rect width={CANVAS_W} height={CANVAS_H} fill="#fff" />
+
+                                    {/* ── Everything authored in 1920×1080 design space and uniformly scaled ── */}
+                                    <g transform={`translate(0, ${CONTENT_OFFSET_Y}) scale(${S})`}>
+                                        <text x="960" y={currentTheme.titleSize === '40px' ? 120 : 176} textAnchor="middle" className="cls-title">{mainTitle}</text>
+                                        <g transform={`translate(${centerOffset}, 0)`}>
+                                            {steps.map((step) => {
+                                                const lines = wrapText(step.title);
+                                                const { path, extraHeight } = getDynamicPaths(step, lines.length);
+                                                const shadowTransform = `translate(0, ${extraHeight})`;
+                                                return (
+                                                    <g key={step.id}>
+                                                        {step.shadowPath && step.shadowFill && (
+                                                            <path d={step.shadowPath} fill={step.shadowFill} transform={shadowTransform} />
+                                                        )}
+                                                        <path d={path} fill={step.color} />
+                                                        <g filter="drop-shadow(5px 5px 5px rgba(0,0,0,0.4))">
+                                                            <path d={`M${step.iconX + 3},${step.iconY + 60} l-15,-20 h30 z`} fill="#fff" />
+                                                            <circle cx={step.iconX + 3} cy={step.iconY + 3} r="65" fill="#fff" />
+                                                            {step.libraryIcon ? (
+                                                                <g transform={`translate(${step.iconX + 3}, ${step.iconY + 3}) scale(${step.iconScale || 3}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(step.libraryIcon, step.iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke="#000000" style={{ color: "#000000" }} />
+                                                            ) : step.uploadedIcon ? (
+                                                                <image href={step.uploadedIcon} x={step.iconX + 3 - 45} y={step.iconY + 3 - 45} width="90" height="90" preserveAspectRatio="xMidYMid meet" />
+                                                            ) : (
+                                                                step.iconPath
+                                                            )}
+                                                            <circle cx={step.iconX + 3} cy={step.iconY + 3} r="65" fill="none" stroke={step.color} strokeWidth="8" />
+                                                        </g>
+                                                        <circle cx={step.badgeX + 38} cy={step.badgeY - 10} r="25" fill="#fff" />
+                                                        <text x={step.badgeX + 38} y={step.badgeY + 5} textAnchor="middle" className="cls-badge-num">{step.id}</text>
+                                                        <text x={step.textX} y={step.textY} className="cls-step-text" fill={step.textColor} textAnchor="start">
+                                                            {lines.map((line, idx) => (
+                                                                <tspan x={step.textX} dy={idx === 0 ? 0 : 45} key={idx}>{line}</tspan>
+                                                            ))}
+                                                        </text>
+                                                    </g>
+                                                );
+                                            })}
+                                        </g>
+                                    </g>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <IconModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSelect={handleLibraryIconSelect} />
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

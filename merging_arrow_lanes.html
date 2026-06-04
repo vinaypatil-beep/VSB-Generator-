@@ -1,0 +1,569 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Merging Arrow Lanes Generator</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { brand: { blue: '#0055d4', 'blue-light': '#3488fb', 'blue-dark': '#0c275d' } },
+                    fontFamily: { sans: ['"Source Sans Pro"', 'sans-serif'] },
+                },
+            },
+        }
+    </script>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet" />
+
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+        }
+
+        button.download-btn {
+            box-shadow: 0 4px 12px rgba(0, 86, 210, 0.25);
+        }
+
+        button.download-btn:hover {
+            background-color: #0041a3;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background: #1e293b;
+            width: 800px;
+            max-height: 80vh;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
+            color: #f8fafc;
+            border: 1px solid #334155;
+        }
+
+        .icon-controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 5px;
+        }
+
+        .btn-small {
+            flex: 1;
+            padding: 6px;
+            font-size: 11px;
+            border: 1px dashed #cbd5e1;
+            background: none;
+            color: #64748b;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .btn-small:hover {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            background: #eff6ff;
+        }
+    </style>
+    <script src="png_export.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-gray-50 h-screen overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const ICON_PATHS = {
+            Target: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm0-14a6 6 0 1 0 6 6 6 6 0 0 0-6-6zm0 10a4 4 0 1 1 4-4 4 4 0 0 1-4 4z",
+            Users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75 M12 7a4 4 0 1 0-4-4 4 4 0 0 0 4 4z",
+            BarChart: "M12 20V10 M18 20V4 M6 20v-4",
+            Zap: "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
+            FileText: "M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8",
+            Activity: "M22 12h-4l-3 9L9 3l-3 9H2",
+            Eye: "M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z M12 8a4 4 0 1 0 4 4 4 4 0 0 0-4-4Z M12 10a2 2 0 1 0 2 2 2 2 0 0 0-2-2Z",
+            Flag: "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z M4 22v-7",
+            TrendingUp: "M22 7L13.5 15.5L8.5 10.5L2 17 M16 7h6v6",
+            Briefcase: "M16 4h-8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z M6 6h12",
+            Map: "M3 6l9-4 9 4v16l-9-4-9 4V6z M9 2v16 M15 6v16",
+            Globe: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z M2 12h20 M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z",
+            Award: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+        };
+
+        const IconLayers = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const IconTrash = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>;
+        const IconPlus = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>;
+        const UploadIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+        );
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [filter, setFilter] = useState('');
+            if (!isOpen) return null;
+            const manifest = window.ICON_MANIFEST || {};
+            const keys = Object.keys(manifest).filter(k => k.toLowerCase().includes(filter.toLowerCase()));
+            return (
+                <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-[100] backdrop-blur-sm" onClick={onClose}>
+                    <div className="bg-[#1e293b] w-[800px] max-h-[80vh] rounded-xl flex flex-col shadow-2xl border border-slate-700" onClick={e => e.stopPropagation()}>
+                        <div className="p-4 border-b border-slate-700 flex justify-between items-center">
+                            <h3 className="text-white font-bold">Select Icon</h3>
+                            <button onClick={onClose} className="text-white text-2xl">&times;</button>
+                        </div>
+                        <div className="p-4 bg-[#1e293b]">
+                            <input value={filter} onChange={(e) => setFilter(e.target.value)} className="w-full p-3 bg-slate-800 border border-slate-700 rounded-lg text-white" placeholder="Search icons..." autoFocus />
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-6 grid grid-cols-8 gap-4 bg-[#0f172a]">
+                            {keys.map(filename => (
+                                <div key={filename} onClick={() => onSelect(filename)} className="p-3 bg-slate-800 border border-slate-700 rounded-lg flex flex-col items-center gap-2 cursor-pointer hover:border-blue-500 transition-all group">
+                                    <img src={`icons/${filename}`} className="w-8 h-8 invert opacity-80 group-hover:opacity-100" />
+                                    <div className="text-[10px] text-slate-400 text-center truncate w-full">{filename.replace('.svg', '')}</div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- SVG COMPONENT ---
+        const MergingArrowsSVG = ({ data, currentTheme, titleColorOverride, iconStrokeWidth, canvasSize, contentScale, contentTranslateX, contentTranslateY }) => {
+            const laneCount = data.items.length;
+            const START_X = 100;
+            const TOTAL_WIDTH = 1300;
+            const SHOULDER_WIDTH = 1000;
+            const START_Y = 240;
+            const TOTAL_HEIGHT = 650;
+            const ARROW_TIP_X = START_X + TOTAL_WIDTH;
+            const ARROW_SHOULDER_X = START_X + SHOULDER_WIDTH;
+            const CENTER_Y = START_Y + (TOTAL_HEIGHT / 2);
+            const laneHeight = TOTAL_HEIGHT / laneCount;
+
+            const arrowPathDescription = `
+                M ${START_X},${START_Y}
+                L ${ARROW_SHOULDER_X},${START_Y}
+                L ${ARROW_TIP_X},${CENTER_Y}
+                L ${ARROW_SHOULDER_X},${START_Y + TOTAL_HEIGHT}
+                L ${START_X},${START_Y + TOTAL_HEIGHT}
+                Z
+            `;
+
+            // Build a 6-step alternating palette from current theme
+            const activePal = useMemo(() => {
+                const p = currentTheme.colors.primary;
+                const s = currentTheme.colors.secondary;
+                return [p, s, p, s, p, s];
+            }, [currentTheme]);
+
+            // Support both real newlines and the literal characters "\n" so the placeholder hint
+            // ("use \n for new line") matches actual behavior.
+            const sideLines = (data.sideLabel || '').replace(/\\n/g, '\n').split('\n');
+
+            return (
+                <svg id="main-svg" viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`} className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <clipPath id="masterArrowClip">
+                            <path d={arrowPathDescription} />
+                        </clipPath>
+                        <style type="text/css">
+                            {`@import url('${currentTheme.fontUrl}');
+                                .title-main { font-family: ${currentTheme.fontFamily}; font-size: ${currentTheme.titleSize || '96px'}; font-weight: 600; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: middle; }
+                                .lane-title { font-family: ${currentTheme.fontFamily}; font-size: ${laneCount > 5 ? '28px' : '32px'}; font-weight: 600; fill: white; }
+                                .lane-desc { font-family: ${currentTheme.fontFamily}; font-size: ${laneCount > 5 ? '24px' : '28px'}; font-weight: 400; fill: white; opacity: 0.9; }
+                                .side-label { font-family: ${currentTheme.fontFamily}; font-size: 48px; font-weight: 600; fill: ${titleColorOverride || currentTheme.colors.title}; text-anchor: start; }`}
+                        </style>
+                    </defs>
+
+                    <rect width={canvasSize.width} height={canvasSize.height} fill="white" />
+
+                    {/* All design content lives at original 1920x1080 coords, scaled to fit canvas */}
+                    <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                        <text x="960" y={150} className="title-main">{data.title}</text>
+
+                        <g clipPath="url(#masterArrowClip)">
+                            {data.items.map((item, index) => {
+                                const yPos = START_Y + (index * laneHeight);
+                                const currentColor = item.color || activePal[index % activePal.length];
+                                const iconPath = ICON_PATHS[item.icon] || ICON_PATHS.Target;
+                                const iconScale = laneCount > 5 ? 1.5 : 2;
+                                const iconCircleR = laneCount > 5 ? 24 : 30;
+                                const contentCenterY = yPos + (laneHeight / 2);
+
+                                return (
+                                    <g key={index}>
+                                        <rect x={START_X} y={yPos} width={TOTAL_WIDTH} height={laneHeight - 2} fill={currentColor} />
+                                        <circle cx={START_X + 80} cy={contentCenterY} r={iconCircleR} fill="none" stroke="white" strokeWidth="3" />
+                                        {item.type === 'library' && item.libraryIcon ? (
+                                            <g transform={`translate(${START_X + 80}, ${contentCenterY}) scale(${iconScale * (item.scale || 1)}) translate(-12, -12)`}
+                                                dangerouslySetInnerHTML={{ __html: window.processIconSVG ? window.processIconSVG(item.libraryIcon, item.iconStrokeWidth || iconStrokeWidth) : item.libraryIcon }}
+                                                stroke={item.iconColor === 'white' ? 'white' : 'black'}
+                                                style={{ color: item.iconColor === 'white' ? 'white' : 'black' }}
+                                                fill="none" />
+                                        ) : item.type === 'custom' && item.customImg ? (
+                                            <image href={item.customImg} x={START_X + 80 - (24 * iconScale * (item.scale || 1)) / 2} y={contentCenterY - (24 * iconScale * (item.scale || 1)) / 2} width={24 * iconScale * (item.scale || 1)} height={24 * iconScale * (item.scale || 1)} preserveAspectRatio="xMidYMid slice" style={{ filter: item.iconColor === 'white' ? 'brightness(0) invert(1)' : 'none' }} />
+                                        ) : (
+                                            <g transform={`translate(${START_X + 80}, ${contentCenterY}) scale(${iconScale * (item.scale || 1)}) translate(-12, -12)`}>
+                                                <path d={iconPath} stroke={item.iconColor === 'white' ? 'white' : 'black'} strokeWidth={item.iconStrokeWidth || iconStrokeWidth} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                                            </g>
+                                        )}
+                                        <text x={START_X + 140} y={contentCenterY - 5} className="lane-title">{item.title}</text>
+                                        <text x={START_X + 140} y={contentCenterY + 30} className="lane-desc">{item.desc}</text>
+                                    </g>
+                                );
+                            })}
+                        </g>
+
+                        <text x={ARROW_TIP_X + 50} y={CENTER_Y} className="side-label">
+                            {sideLines.map((line, i) => (
+                                <tspan key={i} x={ARROW_TIP_X + 50} dy={i === 0 ? "0" : "54"}>{line}</tspan>
+                            ))}
+                        </text>
+                    </g>
+                </svg>
+            );
+        };
+
+        // --- MAIN APP COMPONENT ---
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+            const [canvasScale, setCanvasScale] = useState({ s: 0.5, left: 0, top: 0 });
+            const containerRef = React.useRef(null);
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const themes = window.DESIGN_THEMES || {};
+            const currentTheme = themes[styleMode] || themes.COURSERA;
+
+            useEffect(() => {
+                const updateScale = () => {
+                    if (!containerRef.current) return;
+                    const cw = containerRef.current.offsetWidth;
+                    const ch = containerRef.current.offsetHeight;
+                    // Use canvasSize so preview rescales on toggle
+                    const s = Math.max(0.1, Math.min(cw / canvasSize.width, ch / canvasSize.height));
+                    const left = Math.max(0, (cw - canvasSize.width * s) / 2);
+                    const top = Math.max(0, (ch - canvasSize.height * s) / 2);
+                    setCanvasScale({ s, left, top });
+                };
+                setTimeout(updateScale, 100);
+                window.addEventListener('resize', updateScale);
+                return () => window.removeEventListener('resize', updateScale);
+            }, [canvasSize]);
+
+            const [data, setData] = useState({
+                title: 'Enhancing Leadership Practices',
+                sideLabel: "Rituals'\nEffectiveness",
+                items: [
+                    { title: 'Proactive Behavior', desc: 'Leaders proactively surface tensions.', icon: 'Zap', type: 'preset', libraryIcon: null, scale: 1, iconColor: 'white' },
+                    { title: 'Context Sharing', desc: 'Leaders share context to ensure understanding.', icon: 'FileText', type: 'preset', libraryIcon: null, scale: 1, iconColor: 'white' },
+                    { title: 'Coordination', desc: 'Leaders coordinate actions ahead of time.', icon: 'Users', type: 'preset', libraryIcon: null, scale: 1, iconColor: 'white' },
+                    { title: 'Rhythm Creation', desc: 'Practices create rhythm within the team.', icon: 'Activity', type: 'preset', libraryIcon: null, scale: 1, iconColor: 'white' },
+                ]
+            });
+
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [activeLaneIndex, setActiveLaneIndex] = useState(null);
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+                // Clear any per-item color overrides so the theme is visible
+                setData(prev => ({
+                    ...prev,
+                    items: prev.items.map(it => ({ ...it, color: null }))
+                }));
+            };
+
+            const openModal = (index) => {
+                setActiveLaneIndex(index);
+                setIsModalOpen(true);
+            };
+
+            // Generic helper: immutable update of one item by index
+            const updateItem = (idx, patch) => {
+                setData(prev => ({
+                    ...prev,
+                    items: prev.items.map((it, i) => i === idx ? { ...it, ...patch } : it)
+                }));
+            };
+
+            const handleIconSelect = (filename) => {
+                if (activeLaneIndex === null) return;
+                const rawContent = window.ICON_MANIFEST[filename];
+                let processed = rawContent
+                    .replace(/width="[^"]*"/, '')
+                    .replace(/height="[^"]*"/, '')
+                    .replace(/fill="[^"]*"/g, 'fill="none"')
+                    .replace(/stroke="[^"]*"/g, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/g, '')
+                    .replace('<svg', '<svg width="24" height="24" stroke-width="1.1"');
+                updateItem(activeLaneIndex, { type: 'library', libraryIcon: processed, icon: null, iconColor: 'white' });
+                setIsModalOpen(false);
+            };
+
+            const handleAddLane = () => {
+                setData(prev => {
+                    if (prev.items.length >= 6) return prev;
+                    return {
+                        ...prev,
+                        items: [...prev.items, { title: 'New Lane', desc: 'Description text here.', icon: 'Target', type: 'preset', libraryIcon: null, scale: 1, iconColor: 'white' }]
+                    };
+                });
+            };
+
+            const handleCustomImageUpload = (index, file) => {
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    updateItem(index, { type: 'custom', customImg: e.target.result, libraryIcon: null, icon: null, iconColor: 'white' });
+                };
+                reader.readAsDataURL(file);
+            };
+
+            const handleDeleteLane = (index) => {
+                setData(prev => prev.items.length <= 1 ? prev : { ...prev, items: prev.items.filter((_, i) => i !== index) });
+            };
+
+            const handleExportPNG = () => {
+                const svgEl = document.getElementById('main-svg');
+                html2canvas(svgEl, { scale: 2, backgroundColor: '#ffffff' }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'merging_arrow_lanes.png';
+                    a.click();
+                });
+            };
+
+            // Inline SVG export (window.downloadEmbeddedSVG was referenced but never defined)
+            const handleExportSVG = () => {
+                const svgEl = document.getElementById('main-svg');
+                if (!svgEl) return;
+                const clone = svgEl.cloneNode(true);
+                clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+                let defs = clone.querySelector('defs');
+                if (!defs) {
+                    defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+                    clone.insertBefore(defs, clone.firstChild);
+                }
+                const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+                style.textContent = `@import url('${currentTheme.fontUrl}');`;
+                defs.appendChild(style);
+
+                const svgData = new XMLSerializer().serializeToString(clone);
+                const blob = new Blob(['<?xml version="1.0" standalone="no"?>\n' + svgData], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'merging_arrow_lanes.svg';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            };
+
+            useEffect(() => {
+                if (currentTheme.fontUrl) {
+                    const linkId = 'theme-font-link';
+                    let link = document.getElementById(linkId);
+                    if (!link) {
+                        link = document.createElement('link');
+                        link.id = linkId;
+                        link.rel = 'stylesheet';
+                        document.head.appendChild(link);
+                    }
+                    link.href = currentTheme.fontUrl;
+                }
+            }, [styleMode]);
+
+            return (
+                <div className="flex h-screen bg-gray-50 font-sans">
+                    <aside className="w-[400px] bg-white border-r border-gray-200 flex flex-col z-20 shadow-xl overflow-hidden h-full">
+                        <div className="p-6 border-b border-gray-100 bg-gray-50 flex-none">
+                            <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-3 mb-4">Merging Arrows</h1>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mb-3">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette */}
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(themes).map(mode => (
+                                        <button key={mode} onClick={() => applyThemePalette(mode)} className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}>
+                                            {themes[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                            <div className="space-y-4">
+                                <label className="block text-sm font-semibold text-gray-700">Main Header</label>
+                                <input value={data.title} onChange={(e) => setData(prev => ({ ...prev, title: e.target.value }))} className="w-full p-3 border border-gray-200 rounded-lg outline-none" />
+
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(currentTheme.colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <label className="block text-sm font-semibold text-gray-700">Side Label (use \n or Enter for new line)</label>
+                                <textarea value={data.sideLabel} onChange={(e) => setData(prev => ({ ...prev, sideLabel: e.target.value }))} className="w-full p-3 border border-gray-200 rounded-lg outline-none h-20" />
+                            </div>
+
+                            <div className="space-y-4">
+                                <div className="flex justify-between items-center">
+                                    <label className="text-sm font-bold text-gray-400 uppercase tracking-wider">Lanes ({data.items.length}/6)</label>
+                                    <button onClick={handleAddLane} className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-full hover:bg-blue-100 transition-colors flex items-center gap-1"><IconPlus /> Add Lane</button>
+                                </div>
+                                {data.items.map((item, idx) => (
+                                    <div key={idx} className="p-4 rounded-xl border border-gray-100 bg-gray-50 space-y-3">
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-xs font-bold text-blue-600">LANE {idx + 1}</span>
+                                            <button onClick={() => handleDeleteLane(idx)} className="text-gray-400 hover:text-red-500"><IconTrash /></button>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <button onClick={() => openModal(idx)} className="flex-1 py-1.5 border border-dashed border-gray-400 rounded text-xs">Library</button>
+                                            <label className="flex-1 py-1.5 border border-dashed border-gray-400 rounded text-xs flex items-center justify-center cursor-pointer">Upload<input type="file" className="hidden" onChange={(e) => handleCustomImageUpload(idx, e.target.files[0])} /></label>
+                                        </div>
+                                        <input value={item.title} onChange={(e) => updateItem(idx, { title: e.target.value })} className="w-full p-2 border border-gray-200 rounded text-sm font-bold" placeholder="Title" />
+                                        <textarea value={item.desc} onChange={(e) => updateItem(idx, { desc: e.target.value })} className="w-full p-2 border border-gray-200 rounded text-sm h-16" placeholder="Description" />
+
+                                        {window.THEME_PALETTES && (
+                                            <div style={{ marginTop: '6px' }}>
+                                                <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                    {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                        <button key={_c} onClick={() => updateItem(idx, { color: _c })} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: item.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div style={{ marginTop: '6px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                                                <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Icon Scale</span>
+                                                <span style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>{(item.scale || 1).toFixed(1)}×</span>
+                                            </div>
+                                            <input type="range" min="0.5" max="5" step="0.1" value={item.scale || 1}
+                                                onChange={(e) => updateItem(idx, { scale: parseFloat(e.target.value) })}
+                                                style={{ width: '100%', accentColor: '#3b82f6', height: '4px' }} />
+                                        </div>
+
+                                        {item.type !== 'custom' && (
+                                            <div style={{ marginTop: '6px' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                                                    <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Stroke Width</span>
+                                                    <span style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>{(item.iconStrokeWidth || iconStrokeWidth).toFixed(1)}</span>
+                                                </div>
+                                                <input type="range" min="0.5" max="4" step="0.1" value={item.iconStrokeWidth || iconStrokeWidth}
+                                                    onChange={(e) => updateItem(idx, { iconStrokeWidth: parseFloat(e.target.value) })}
+                                                    style={{ width: '100%', accentColor: '#3b82f6', height: '4px' }} />
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="p-6 border-t border-gray-200 bg-gray-50 grid grid-cols-2 gap-4">
+                            <button onClick={handleExportSVG} className="py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold text-xs uppercase tracking-widest transition">SVG</button>
+                            <button onClick={handleExportPNG} className="py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold text-xs uppercase tracking-widest transition">PNG</button>
+                        </div>
+                    </aside>
+
+                    <main ref={containerRef} className="flex-1 bg-slate-100 overflow-hidden relative">
+                        <div
+                            style={{
+                                transformOrigin: 'top left',
+                                width: `${canvasSize.width}px`,
+                                height: `${canvasSize.height}px`,
+                                position: 'absolute',
+                                top: `${canvasScale.top}px`,
+                                left: `${canvasScale.left}px`,
+                                transform: `scale(${canvasScale.s})`
+                            }}
+                            className="bg-white shadow-2xl"
+                        >
+                            <MergingArrowsSVG
+                                data={data}
+                                currentTheme={currentTheme}
+                                titleColorOverride={titleColorOverride}
+                                iconStrokeWidth={iconStrokeWidth}
+                                canvasSize={canvasSize}
+                                contentScale={contentScale}
+                                contentTranslateX={contentTranslateX}
+                                contentTranslateY={contentTranslateY}
+                            />
+                        </div>
+                    </main>
+
+                    <IconModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSelect={handleIconSelect} />
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

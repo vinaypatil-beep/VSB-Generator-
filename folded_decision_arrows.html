@@ -1,0 +1,444 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leadership Support Cycle Generator - Bullet Support</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: inherit;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+    <script src="png_export.js"></script>
+    <script src="js/design_system.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-slate-100 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const Generator = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+
+            // Scaling: fits the original 1920x1080 design inside whichever canvas is chosen
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const currentTheme = window.DESIGN_THEMES[styleMode];
+
+            const applyThemePalette = (mode) => {
+                setStyleMode(mode);
+                setTitleColorOverride(null);
+            };
+
+            const [data, setData] = useState({
+                mainTitle: "How to support leaders effectively?",
+                leftTitle: "Flex Your Approach",
+                leftDesc: "- Being flexible allows for tailored support.\n- Meets individual needs quickly.",
+                rightTitle: "Read the Moment",
+                rightDesc: "- Adapting approach based on context.\n- Ensures relevance and impact."
+            });
+
+            const [leftBox, setLeftBox] = useState({ width: 444, height: 220 });
+            const [rightBox, setRightBox] = useState({ width: 444, height: 220 });
+
+            const leftTitleRef = useRef(null);
+            const leftDescRef = useRef(null);
+            const rightTitleRef = useRef(null);
+            const rightDescRef = useRef(null);
+
+            const PADDING = 40;
+            const MIN_WIDTH = 444;
+            const MIN_HEIGHT = 220;
+            const DESC_LINE_HEIGHT = 42;
+
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            }, []);
+
+            const [scale, setScale] = useState(0.5);
+            const containerRef = useRef(null);
+
+            // Preview scaling: uses canvasSize so toggling rescales the preview
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const containerWidth = containerRef.current.offsetWidth - 80;
+                        const containerHeight = containerRef.current.offsetHeight - 80;
+                        setScale(Math.max(0.1, Math.min(containerWidth / canvasSize.width, containerHeight / canvasSize.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                setTimeout(handleResize, 100);
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            useEffect(() => {
+                const calculateBoxSize = (titleRef, descRef, setBox) => {
+                    if (titleRef.current && descRef.current) {
+                        const titleBBox = titleRef.current.getBBox();
+                        const descBBox = descRef.current.getBBox();
+
+                        const newWidth = Math.max(MIN_WIDTH, Math.max(titleBBox.width, descBBox.width) + PADDING * 2);
+                        const descLines = descRef.current.childNodes.length;
+                        const newHeight = Math.max(MIN_HEIGHT, titleBBox.height + PADDING * 2 + (descLines * DESC_LINE_HEIGHT) - (titleBBox.height / 2));
+
+                        setBox({ width: newWidth, height: newHeight });
+                    }
+                };
+
+                const timer = setTimeout(() => {
+                    calculateBoxSize(leftTitleRef, leftDescRef, setLeftBox);
+                    calculateBoxSize(rightTitleRef, rightDescRef, setRightBox);
+                }, 0);
+
+                return () => clearTimeout(timer);
+            }, [data, styleMode]);
+
+            // Text wrap with bullet support — uses proper Unicode bullet •
+            const wrapTextWithBullets = (text, maxChars = 25) => {
+                if (!text) return [];
+                const rawLines = text.split('\n');
+                const finalLines = [];
+
+                rawLines.forEach(rawLine => {
+                    // Match -, *, or • at the start of a line
+                    const isBullet = /^[\-\*\u2022]\s*/.test(rawLine);
+                    const cleanLine = rawLine.replace(/^[\-\*\u2022]\s*/, '');
+
+                    const words = cleanLine.split(/\s+/);
+                    let currentLine = "";
+                    let firstLineOfBullet = true;
+
+                    words.forEach(word => {
+                        if ((currentLine + " " + word).trim().length <= maxChars) {
+                            currentLine = (currentLine + " " + word).trim();
+                        } else {
+                            if (currentLine) {
+                                finalLines.push({
+                                    text: currentLine,
+                                    bullet: isBullet && firstLineOfBullet,
+                                    indented: isBullet && !firstLineOfBullet
+                                });
+                                firstLineOfBullet = false;
+                            }
+                            currentLine = word;
+                        }
+                    });
+                    if (currentLine) {
+                        finalLines.push({
+                            text: currentLine,
+                            bullet: isBullet && firstLineOfBullet,
+                            indented: isBullet && !firstLineOfBullet
+                        });
+                    }
+                });
+                return finalLines;
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('main-svg');
+                html2canvas(target, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    const url = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'leadership_support_cycle.png';
+                    a.click();
+                });
+            };
+
+            const handleDownload = () => {
+                const svg = document.getElementById("main-svg");
+                const serializer = new XMLSerializer();
+                let source = serializer.serializeToString(svg);
+
+                const escapedFontUrl = (currentTheme.fontUrl || "").replace(/&/g, '&amp;');
+                if (currentTheme.fontUrl) {
+                    source = source.split(currentTheme.fontUrl).join(escapedFontUrl);
+                }
+
+                if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                }
+
+                const fontStyle = `
+                    <style>
+                    @import url('${escapedFontUrl}');
+                    .title-text { font-size: ${styleMode === 'CMU' ? '90px' : '96px'}; font-weight: 600; fill: ${titleColorOverride || currentTheme.colors.title}; font-family: ${currentTheme.fontFamily}; }
+                    .card-title { font-size: 40px; font-weight: 600; fill: ${currentTheme.colors.primary}; font-family: ${currentTheme.fontFamily}; }
+                    .card-desc { font-size: 36px; font-weight: 400; fill: ${currentTheme.colors.text}; font-family: ${currentTheme.fontFamily}; }
+                    .shape-stroke { stroke: #0c275d; stroke-width: 1.08px; stroke-miterlimit: 10; }
+                    </style>
+                `;
+                source = source.replace('</defs>', `${fontStyle}</defs>`);
+
+                const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "leadership_support_cycle.svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            return (
+                <div className="flex h-screen overflow-hidden">
+
+                    {/* --- Sidebar Controls --- */}
+                    <div className="w-[450px] bg-white border-r border-slate-200 flex flex-col shadow-xl z-10 hide-scrollbar overflow-y-auto">
+                        <div className="p-6 border-b border-slate-100">
+                            <h2 className="text-xl font-bold flex items-center gap-2 text-blue-700 uppercase tracking-tighter italic">
+                                <i data-lucide="settings-2" className="w-5 h-5"></i>
+                                Configuration
+                            </h2>
+
+                            {/* Canvas Size Selection */}
+                            <div className="mt-4 mb-4">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1920 x 1080
+                                    </button>
+                                    <button
+                                        onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                        className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                    >
+                                        1024 x 720
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Style Palette Selection */}
+                            <div>
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                <div className="flex gap-2">
+                                    {Object.keys(window.DESIGN_THEMES).map(mode => (
+                                        <button
+                                            key={mode}
+                                            onClick={() => applyThemePalette(mode)}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            {window.DESIGN_THEMES[mode].name.split(' ')[0]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+
+                            {/* Main Title Input */}
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Main Headline</label>
+                                <input
+                                    type="text"
+                                    value={data.mainTitle}
+                                    onChange={(e) => setData({ ...data, mainTitle: e.target.value })}
+                                    className="w-full p-3 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-slate-50"
+                                />
+                                <div style={{ marginTop: '6px' }}>
+                                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                        {Object.values(window.DESIGN_THEMES[styleMode].colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                            <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr className="border-slate-100" />
+
+                            {/* Left Block Inputs */}
+                            <div className="space-y-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: currentTheme.colors.primary }}></div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Left Block</label>
+                                </div>
+                                <input
+                                    type="text"
+                                    value={data.leftTitle}
+                                    onChange={(e) => setData({ ...data, leftTitle: e.target.value })}
+                                    className="w-full p-2 border border-slate-200 rounded text-sm font-bold focus:ring-2 focus:ring-blue-400 outline-none"
+                                />
+                                <div>
+                                    <textarea
+                                        rows="4"
+                                        value={data.leftDesc}
+                                        onChange={(e) => setData({ ...data, leftDesc: e.target.value })}
+                                        className="w-full p-2 border border-slate-200 rounded text-xs focus:ring-2 focus:ring-blue-400 outline-none resize-none"
+                                    ></textarea>
+                                    <p className="text-[9px] text-slate-400 mt-1 italic">Tip: Start line with "-", "*", or "•" for bullet points.</p>
+                                </div>
+                            </div>
+
+                            {/* Right Block Inputs */}
+                            <div className="space-y-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: currentTheme.colors.secondary }}></div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Right Block</label>
+                                </div>
+                                <input
+                                    type="text"
+                                    value={data.rightTitle}
+                                    onChange={(e) => setData({ ...data, rightTitle: e.target.value })}
+                                    className="w-full p-2 border border-slate-200 rounded text-sm font-bold focus:ring-2 focus:ring-blue-600 outline-none"
+                                />
+                                <div>
+                                    <textarea
+                                        rows="4"
+                                        value={data.rightDesc}
+                                        onChange={(e) => setData({ ...data, rightDesc: e.target.value })}
+                                        className="w-full p-2 border border-slate-200 rounded text-xs focus:ring-2 focus:ring-blue-600 outline-none resize-none"
+                                    ></textarea>
+                                    <p className="text-[9px] text-slate-400 mt-1 italic">Tip: Start line with "-", "*", or "•" for bullet points.</p>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div className="p-6 border-t border-slate-100 bg-slate-50">
+                            <div className="grid grid-cols-2 gap-4">
+                                <button onClick={handleDownload} className="py-4 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95 uppercase tracking-widest text-[10px]">SVG</button>
+                                <button onClick={handleExportPNG} className="py-4 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95 uppercase tracking-widest text-[10px]">PNG</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* --- Preview Area --- */}
+                    <div className="flex-1 bg-slate-200 flex items-center justify-center p-10 relative overflow-hidden" ref={containerRef}>
+                        <div className="absolute inset-0 opacity-10"
+                            style={{ backgroundImage: 'radial-gradient(#64748b 1px, transparent 1px)', backgroundSize: '24px 24px' }}>
+                        </div>
+
+                        {/* SVG Container */}
+                        <div
+                            className="bg-white rounded-xl shadow-2xl overflow-hidden absolute"
+                            style={{
+                                width: canvasSize.width,
+                                height: canvasSize.height,
+                                transform: `scale(${scale})`,
+                                transformOrigin: 'center'
+                            }}
+                        >
+                            <svg
+                                id="main-svg"
+                                viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="w-full h-full bg-white"
+                            >
+                                <defs>
+                                    <style>{`
+                                        @import url('${currentTheme.fontUrl}');
+                                        .title-text { font-size: ${currentTheme.titleSize}; font-weight: 600; fill: ${titleColorOverride || currentTheme.colors.title}; font-family: ${currentTheme.fontFamily}; }
+                                        .card-title { font-size: ${currentTheme.labelSize}; font-weight: 600; fill: ${currentTheme.colors.primary}; font-family: ${currentTheme.fontFamily}; }
+                                        .card-desc { font-size: 36px; font-weight: 400; fill: ${currentTheme.colors.text}; font-family: ${currentTheme.fontFamily}; }
+                                        .shape-stroke { stroke: #0c275d; stroke-width: 1.08px; stroke-miterlimit: 10; }
+                                    `}</style>
+                                </defs>
+
+                                {/* All design content lives at original 1920x1080 coords, scaled to fit canvas */}
+                                <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+
+                                    {/* Main Title */}
+                                    <text x="960" y="150" textAnchor="middle" className="title-text">
+                                        {data.mainTitle}
+                                    </text>
+
+                                    {/* Center Arrows */}
+                                    <g id="center-arrows">
+                                        <path d="M837.86,550.96h122.43v321.39h-122.43v-321.39ZM684.82,397.92l-76.52,91.83,76.52,91.83v-30.61h275.48l-122.43-122.43h-153.04v-30.61Z"
+                                            style={{ fill: currentTheme.colors.primary, stroke: '#0c275d', strokeWidth: '1.08px' }} />
+                                        <path d="M1113.34,719.31h-122.43v153.04h122.43v-153.04ZM1235.78,566.26l76.52,91.83-76.52,91.83v-30.61h-244.87l122.43-122.43h122.43v-30.61Z"
+                                            style={{ fill: currentTheme.colors.secondary, stroke: '#0c275d', strokeWidth: '1.08px' }} />
+                                    </g>
+
+                                    {/* Left Block */}
+                                    <g id="left-block" transform="translate(280, 500)">
+                                        <rect x={-leftBox.width / 2} y={-leftBox.height / 2} width={leftBox.width} height={leftBox.height} rx="25" ry="25"
+                                            className="shape-stroke" style={{ fill: currentTheme.colors.primary }} />
+                                        <rect x={-leftBox.width / 2 - 10} y={-leftBox.height / 2 - 10} width={leftBox.width} height={leftBox.height} rx="25" ry="25"
+                                            className="shape-stroke" style={{ fill: '#FFFFFF', stroke: '#0c275d' }} />
+
+                                        <g transform={`translate(${-leftBox.width / 2 + PADDING}, ${-leftBox.height / 2 + PADDING + 30})`}>
+                                            <text ref={leftTitleRef} className="card-title" x="0" y="0">{data.leftTitle}</text>
+                                            <text ref={leftDescRef} className="card-desc" x="0" y="45">
+                                                {wrapTextWithBullets(data.leftDesc, 26).map((lineObj, i) => {
+                                                    const currentX = lineObj.indented ? 22 : 0;
+                                                    const textContent = lineObj.bullet ? `\u2022  ${lineObj.text}` : lineObj.text;
+                                                    return (
+                                                        <tspan key={i} x={currentX} dy={i === 0 ? 0 : 42}>{textContent}</tspan>
+                                                    );
+                                                })}
+                                            </text>
+                                        </g>
+                                    </g>
+
+                                    {/* Right Block */}
+                                    <g id="right-block" transform="translate(1640, 660)">
+                                        <rect x={-rightBox.width / 2} y={-rightBox.height / 2} width={rightBox.width} height={rightBox.height} rx="25" ry="25"
+                                            className="shape-stroke" style={{ fill: currentTheme.colors.secondary }} />
+                                        <rect x={-rightBox.width / 2 - 10} y={-rightBox.height / 2 - 10} width={rightBox.width} height={rightBox.height} rx="25" ry="25"
+                                            className="shape-stroke" style={{ fill: '#FFFFFF', stroke: '#0c275d' }} />
+
+                                        <g transform={`translate(${-rightBox.width / 2 + PADDING}, ${-rightBox.height / 2 + PADDING + 30})`}>
+                                            <text ref={rightTitleRef} className="card-title" x="0" y="0">{data.rightTitle}</text>
+                                            <text ref={rightDescRef} className="card-desc" x="0" y="45">
+                                                {wrapTextWithBullets(data.rightDesc, 26).map((lineObj, i) => {
+                                                    const currentX = lineObj.indented ? 22 : 0;
+                                                    const textContent = lineObj.bullet ? `\u2022  ${lineObj.text}` : lineObj.text;
+                                                    return (
+                                                        <tspan key={i} x={currentX} dy={i === 0 ? 0 : 42}>{textContent}</tspan>
+                                                    );
+                                                })}
+                                            </text>
+                                        </g>
+                                    </g>
+
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Generator />);
+    </script>
+</body>
+
+</html>

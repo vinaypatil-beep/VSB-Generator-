@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pros and Cons Generator - CSP Branded</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=Lato:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="icons/manifest.js"></script>
+    <script src="js/design_system.js"></script>
+    <style>
+        body {
+            font-family: 'Source Sans Pro', sans-serif;
+            overflow: hidden;
+            background: #cbd5e1;
+        }
+
+        .canvas-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .drawing-board {
+            background: white;
+            box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.4);
+            position: absolute;
+            transform-origin: center;
+            overflow: hidden;
+        }
+
+        .svg-html-container {
+            font-size: 34px;
+            font-weight: 400;
+            fill: #1e293b;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-content {
+            background: white;
+            width: 900px;
+            max-height: 85vh;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 24px 32px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8fafc;
+        }
+
+        .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+            background: #fff;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 16px;
+        }
+
+        .icon-btn {
+            background: #f8fafc;
+            border: 2px solid transparent;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .icon-btn:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.2);
+        }
+
+        .icon-btn img,
+        .icon-btn svg {
+            width: 36px;
+            height: 36px;
+            object-fit: contain;
+        }
+
+        .icon-label {
+            font-size: 11px;
+            color: #64748b;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 600;
+        }
+
+        .icon-btn:hover .icon-label {
+            color: #3b82f6;
+        }
+
+        .modal-search {
+            padding: 20px 32px;
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 14px 20px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
+            color: #1e293b;
+            font-size: 15px;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+        }
+
+        .search-input::placeholder {
+            color: #64748b;
+        }
+    </style>
+    <script src="png_export.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Original design coordinate space — never changes.
+        const DESIGN_W = 1920;
+        const DESIGN_H = 1080;
+
+        const IconLayers = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>;
+        const UploadIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
+
+        const wrapTextSVG = (text, maxChars) => {
+            if (!text) return [];
+            const rawLines = text.split('\n');
+            const finalLines = [];
+
+            rawLines.forEach(rawLine => {
+                const words = rawLine.split(' ');
+                let currentLine = "";
+                words.forEach(word => {
+                    if ((currentLine + " " + word).trim().length <= maxChars) {
+                        currentLine = (currentLine + " " + word).trim();
+                    } else {
+                        if (currentLine) finalLines.push(currentLine);
+                        currentLine = word;
+                    }
+                });
+                if (currentLine) finalLines.push(currentLine);
+            });
+            return finalLines;
+        };
+
+        const IconModal = ({ isOpen, onClose, onSelect }) => {
+            const [filter, setFilter] = useState('');
+            if (!isOpen) return null;
+            const manifest = window.ICON_MANIFEST || {};
+            const keys = Object.keys(manifest).filter(k => k.toLowerCase().includes(filter.toLowerCase()));
+
+            return (
+                <div className="modal-overlay" style={{ display: 'flex' }} onClick={onClose}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h3 className="text-xl font-bold text-slate-800">Icon Library</h3>
+                            <button onClick={onClose} className="text-2xl font-bold text-slate-400 hover:text-slate-600 transition-colors">&times;</button>
+                        </div>
+                        <div className="modal-search">
+                            <input type="text" className="search-input" placeholder="Find the perfect icon..." value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus />
+                        </div>
+                        <div className="modal-body">
+                            <div className="icon-grid">
+                                {keys.length > 0 ? keys.map(filename => (
+                                    <div key={filename} className="icon-btn" onClick={() => onSelect(filename)}>
+                                        <div dangerouslySetInnerHTML={{ __html: manifest[filename].replace('<svg', '<svg width="36" height="36"') }} className="text-slate-700" />
+                                        <div className="icon-label">{filename.replace('.svg', '')}</div>
+                                    </div>
+                                )) : <div className="col-span-full text-center py-12 text-slate-400 font-bold uppercase tracking-widest">No icons matched</div>}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [styleMode, setStyleMode] = useState('COURSERA');
+            const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
+            const [titleColorOverride, setTitleColorOverride] = useState(null);
+            const [iconStrokeWidth, setIconStrokeWidth] = useState(1.5);
+
+            const contentScale = Math.min(canvasSize.width / DESIGN_W, canvasSize.height / DESIGN_H);
+            const contentTranslateX = (canvasSize.width - DESIGN_W * contentScale) / 2;
+            const contentTranslateY = (canvasSize.height - DESIGN_H * contentScale) / 2;
+
+            const defaultTheme = {
+                name: 'Coursera',
+                colors: { primary: '#0056d2', secondary: '#3f8dff', title: '#0055d4' },
+                fontFamily: "'Source Sans Pro', sans-serif",
+                fontUrl: 'https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap',
+                titleSize: '96px'
+            };
+            const themes = window.DESIGN_THEMES || { COURSERA: defaultTheme };
+            const currentTheme = themes[styleMode] || defaultTheme;
+
+            const [data, setData] = useState({
+                mainTitle: "Wide project scope",
+                vsIcon: null,
+                vsLibraryIcon: null,
+                vsIconScale: 3.5,
+                vsIconStrokeWidth: 1.5,
+                pros: {
+                    label: "Pros",
+                    headerIcon: null,
+                    headerLibraryIcon: null,
+                    headerIconScale: 3.5,
+                    headerIconStrokeWidth: 1.5,
+                    items: [
+                        { id: 1, text: "Enhanced creativity", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null },
+                        { id: 2, text: "Comprehensive solutions", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null },
+                        { id: 3, text: "Multi-line example text for wrapping", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null },
+                        { id: 4, text: "Efficient resource allocation", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null }
+                    ]
+                },
+                cons: {
+                    label: "Cons",
+                    headerIcon: null,
+                    headerLibraryIcon: null,
+                    headerIconScale: 3.5,
+                    headerIconStrokeWidth: 1.5,
+                    items: [
+                        { id: 5, text: "Complexity overload", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null },
+                        { id: 6, text: "Collaboration challenges", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null },
+                        { id: 7, text: "Risk of disorganization", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null },
+                        { id: 8, text: "Scalability limitations", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null }
+                    ]
+                }
+            });
+
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [activeIconPath, setActiveIconPath] = useState(null);
+            const [scale, setScale] = useState(1);
+            const containerRef = useRef(null);
+
+            useEffect(() => {
+                const handleResize = () => {
+                    if (containerRef.current) {
+                        const w = containerRef.current.offsetWidth - 100;
+                        const h = containerRef.current.offsetHeight - 100;
+                        setScale(Math.max(0.05, Math.min(w / canvasSize.width, h / canvasSize.height)));
+                    }
+                };
+                window.addEventListener('resize', handleResize);
+                handleResize();
+                return () => window.removeEventListener('resize', handleResize);
+            }, [canvasSize]);
+
+            const openModal = (path) => {
+                setActiveIconPath(path);
+                setIsModalOpen(true);
+            };
+
+            // Generic helper: immutable update of one item by side+id
+            const updateItem = (side, id, patch) => {
+                setData(prev => ({
+                    ...prev,
+                    [side]: {
+                        ...prev[side],
+                        items: prev[side].items.map(it => it.id === id ? { ...it, ...patch } : it)
+                    }
+                }));
+            };
+
+            const handleLibraryIconSelect = (filename) => {
+                if (!activeIconPath) return;
+                const rawContent = window.ICON_MANIFEST ? window.ICON_MANIFEST[filename] : null;
+                if (!rawContent) return;
+
+                const processed = rawContent
+                    .replace(/<\?xml.*?\?>/gi, '')
+                    .replace(/<!DOCTYPE[^>]*>/gi, '')
+                    .replace(/fill="(?!none)[^"]*"/gi, 'fill="none"')
+                    .replace(/stroke="[^"]*"/gi, 'stroke="currentColor"')
+                    .replace(/stroke-width="[^"]*"/gi, '')
+                    .replace(/width="[^"]*"/gi, '')
+                    .replace(/height="[^"]*"/gi, '')
+                    .replace('<svg', '<svg width="24" height="24"');
+
+                setData(prev => {
+                    const next = { ...prev };
+                    if (activeIconPath === 'vs') {
+                        next.vsLibraryIcon = processed;
+                        next.vsIcon = null;
+                    } else if (activeIconPath === 'prosHeader') {
+                        next.pros = { ...next.pros, headerLibraryIcon: processed, headerIcon: null };
+                    } else if (activeIconPath === 'consHeader') {
+                        next.cons = { ...next.cons, headerLibraryIcon: processed, headerIcon: null };
+                    } else {
+                        const [sidePrefix, id] = activeIconPath.split('-');
+                        const side = sidePrefix === 'p' ? 'pros' : 'cons';
+                        next[side] = {
+                            ...next[side],
+                            items: next[side].items.map(it => it.id === parseInt(id) ? { ...it, libraryIcon: processed, icon: null } : it)
+                        };
+                    }
+                    return next;
+                });
+                setIsModalOpen(false);
+            };
+
+            const clearLibraryIcon = (path) => {
+                setData(prev => {
+                    const next = { ...prev };
+                    if (path === 'vs') {
+                        next.vsLibraryIcon = null;
+                        next.vsIcon = null;
+                    } else if (path === 'prosHeader') {
+                        next.pros = { ...next.pros, headerLibraryIcon: null, headerIcon: null };
+                    } else if (path === 'consHeader') {
+                        next.cons = { ...next.cons, headerLibraryIcon: null, headerIcon: null };
+                    } else {
+                        const [sidePrefix, id] = path.split('-');
+                        const side = sidePrefix === 'p' ? 'pros' : 'cons';
+                        next[side] = {
+                            ...next[side],
+                            items: next[side].items.map(it => it.id === parseInt(id) ? { ...it, libraryIcon: null, icon: null } : it)
+                        };
+                    }
+                    return next;
+                });
+            };
+
+            const updateIconScale = (path, s) => {
+                setData(prev => {
+                    const next = { ...prev };
+                    if (path === 'vs') next.vsIconScale = s;
+                    else if (path === 'prosHeader') next.pros = { ...next.pros, headerIconScale: s };
+                    else if (path === 'consHeader') next.cons = { ...next.cons, headerIconScale: s };
+                    else {
+                        const [sidePrefix, id] = path.split('-');
+                        const side = sidePrefix === 'p' ? 'pros' : 'cons';
+                        next[side] = {
+                            ...next[side],
+                            items: next[side].items.map(it => it.id === parseInt(id) ? { ...it, iconScale: s } : it)
+                        };
+                    }
+                    return next;
+                });
+            };
+
+            const updateIconStrokeWidth = (path, s) => {
+                setData(prev => {
+                    const next = { ...prev };
+                    if (path === 'vs') next.vsIconStrokeWidth = s;
+                    else if (path === 'prosHeader') next.pros = { ...next.pros, headerIconStrokeWidth: s };
+                    else if (path === 'consHeader') next.cons = { ...next.cons, headerIconStrokeWidth: s };
+                    else {
+                        const [sidePrefix, id] = path.split('-');
+                        const side = sidePrefix === 'p' ? 'pros' : 'cons';
+                        next[side] = {
+                            ...next[side],
+                            items: next[side].items.map(it => it.id === parseInt(id) ? { ...it, iconStrokeWidth: s } : it)
+                        };
+                    }
+                    return next;
+                });
+            };
+
+            const handleFileUpload = (path, file) => {
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    setData(prev => {
+                        const next = { ...prev };
+                        if (path === 'vs') {
+                            next.vsIcon = reader.result;
+                            next.vsLibraryIcon = null;
+                        } else if (path === 'prosHeader') {
+                            next.pros = { ...next.pros, headerIcon: reader.result, headerLibraryIcon: null };
+                        } else if (path === 'consHeader') {
+                            next.cons = { ...next.cons, headerIcon: reader.result, headerLibraryIcon: null };
+                        } else {
+                            const [sidePrefix, id] = path.split('-');
+                            const side = sidePrefix === 'p' ? 'pros' : 'cons';
+                            next[side] = {
+                                ...next[side],
+                                items: next[side].items.map(it => it.id === parseInt(id) ? { ...it, icon: reader.result, libraryIcon: null } : it)
+                            };
+                        }
+                        return next;
+                    });
+                };
+                reader.readAsDataURL(file);
+            };
+
+            const addItem = (side) => {
+                setData(prev => {
+                    if (prev[side].items.length >= 6) return prev;
+                    return {
+                        ...prev,
+                        [side]: {
+                            ...prev[side],
+                            items: [...prev[side].items, { id: Date.now(), text: "New insight details", icon: null, libraryIcon: null, iconScale: 2.2, iconStrokeWidth: 1.5, color: null }]
+                        }
+                    };
+                });
+            };
+
+            const removeItem = (side, id) => {
+                setData(prev => ({
+                    ...prev,
+                    [side]: {
+                        ...prev[side],
+                        items: prev[side].items.filter(item => item.id !== id)
+                    }
+                }));
+            };
+
+            const calculateHeight = (text) => {
+                const lines = wrapTextSVG(text, 26).length;
+                return lines > 2 ? 100 + (lines - 2) * 42 : 100;
+            };
+
+            const AsymmetricalPath = ({ width, height, stroke }) => {
+                const dPath = `M 40,0 H ${width} V ${height - 40} Q ${width},${height} ${width - 40},${height} H 40 Q 0,${height} 0,${height - 40} V 40 Q 0,0 40,0 Z`;
+                return (
+                    <g>
+                        <path d={dPath} fill={stroke} transform="translate(-10, 10)" opacity="0.1" />
+                        <path d={dPath} fill="white" stroke={stroke} strokeWidth="3" />
+                    </g>
+                );
+            };
+
+            const handleExportPNG = () => {
+                const target = document.getElementById('main-svg');
+                const svgClone = target.cloneNode(true);
+                if (!svgClone.getAttribute('xmlns')) svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+                const styleEl = document.createElement('style');
+                styleEl.textContent = `
+                    @import url('${currentTheme.fontUrl || "https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"}');
+                    .svg-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize || "96px"}; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                    .svg-header { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: 44px; fill: #1e293b; }
+                    .svg-html-container { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 34px; fill: #1e293b; }
+                `;
+                svgClone.prepend(styleEl);
+
+                const svgData = new XMLSerializer().serializeToString(svgClone);
+                const canvas = document.createElement("canvas");
+                canvas.width = canvasSize.width;
+                canvas.height = canvasSize.height;
+                const ctx = canvas.getContext("2d");
+
+                const img = new Image();
+                const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+                const url = URL.createObjectURL(svgBlob);
+
+                img.onload = () => {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    const pngUrl = canvas.toDataURL("image/png");
+                    const a = document.createElement("a");
+                    a.href = pngUrl;
+                    a.download = "Pros_and_Cons.png";
+                    a.click();
+
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+            };
+
+            const handleExportSVG = () => {
+                const target = document.getElementById('main-svg');
+                const svgClone = target.cloneNode(true);
+                if (!svgClone.getAttribute('xmlns')) svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+                const styleEl = document.createElement('style');
+                styleEl.textContent = `
+                    @import url('${currentTheme.fontUrl || "https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"}');
+                    .svg-title { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: ${currentTheme.titleSize || "96px"}; fill: ${titleColorOverride || currentTheme.colors.title}; }
+                    .svg-header { font-family: ${currentTheme.fontFamily}; font-weight: 700; font-size: 44px; fill: #1e293b; }
+                    .svg-html-container { font-family: ${currentTheme.fontFamily}; font-weight: 400; font-size: 34px; fill: #1e293b; }
+                `;
+                svgClone.prepend(styleEl);
+                const blob = new Blob(['<?xml version="1.0" standalone="no"?>\n' + new XMLSerializer().serializeToString(svgClone)], { type: "image/svg+xml;charset=utf-8" });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = "Pros_and_Cons.svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            const primaryColor = currentTheme.colors.primary;
+            const secondaryColor = currentTheme.colors.secondary || currentTheme.colors.primary;
+
+            return (
+                <>
+                    <div className="flex h-screen overflow-hidden">
+                        <aside className="w-[480px] bg-white border-r flex flex-col shadow-2xl z-20 overflow-hidden">
+                            <div className="p-8 border-b bg-slate-50 flex-none">
+                                <h1 className="text-2xl font-bold text-slate-800 italic tracking-tighter mb-4">Pros & Cons Builder</h1>
+
+                                <div className="mb-3">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Canvas Size</label>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => setCanvasSize({ width: 1920, height: 1080 })}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1920 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            1920 x 1080
+                                        </button>
+                                        <button
+                                            onClick={() => setCanvasSize({ width: 1024, height: 720 })}
+                                            className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${canvasSize.width === 1024 ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}
+                                        >
+                                            1024 x 720
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Style Palette</label>
+                                    <div className="flex gap-2">
+                                        {Object.keys(themes).map(mode => (
+                                            <button key={mode} onClick={() => { setStyleMode(mode); setTitleColorOverride(null); }} className={`flex-1 py-1 px-1 rounded text-[9px] font-extrabold uppercase transition-all border-2 ${styleMode === mode ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-500 hover:border-indigo-300'}`}>{themes[mode].name.split(' ')[0]}</button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex-1 overflow-y-auto p-8 space-y-6">
+                                <section>
+                                    <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Main Heading</label>
+                                    <input className="w-full p-3 border rounded-xl text-sm font-bold shadow-sm focus:ring-2 focus:ring-blue-500 outline-none" value={data.mainTitle} onChange={e => setData(prev => ({ ...prev, mainTitle: e.target.value }))} />
+                                    <div style={{ marginTop: '6px' }}>
+                                        <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Title Color</label>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                            {Object.values(currentTheme.colors).filter(v => typeof v === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(v)).filter((v, i, a) => a.indexOf(v) === i).map(c => (
+                                                <button key={c} onClick={() => setTitleColorOverride(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: titleColorOverride === c ? '2px solid #334155' : '2px solid transparent', cursor: 'pointer', padding: 0, boxShadow: '0 1px 3px rgba(0,0,0,.12)' }} title={c} />
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div style={{ marginTop: '8px' }}>
+                                        <label style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Icon Stroke Width</label>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <input type="range" min="0.5" max="8" step="0.5" value={iconStrokeWidth} onChange={e => setIconStrokeWidth(parseFloat(e.target.value))} style={{ flex: 1, accentColor: '#3b82f6' }} />
+                                            <span style={{ fontSize: '11px', color: '#64748b', minWidth: '36px' }}>{iconStrokeWidth}px</span>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <section className="p-5 bg-slate-50 rounded-2xl border border-slate-200">
+                                    <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2">VS ICON MODULE</h2>
+                                    {(data.vsIcon || data.vsLibraryIcon) ? (
+                                        <div className="space-y-3">
+                                            <div className="flex items-center gap-4">
+                                                <div className="w-12 h-12 border rounded-xl bg-white flex items-center justify-center p-2 shadow-sm overflow-hidden transform transition-transform hover:scale-110">
+                                                    {data.vsLibraryIcon ? <div dangerouslySetInnerHTML={{ __html: data.vsLibraryIcon }} className="w-full h-full text-slate-800" /> : <img src={data.vsIcon} className="w-full h-full object-contain" />}
+                                                </div>
+                                                <div className="flex flex-col gap-1">
+                                                    <button onClick={() => openModal('vs')} className="text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors uppercase">Change</button>
+                                                    <button onClick={() => clearLibraryIcon('vs')} className="text-xs font-bold text-red-500 hover:text-red-700 transition-colors uppercase">Remove</button>
+                                                </div>
+                                            </div>
+                                            {data.vsLibraryIcon && (
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[10px] text-slate-400 font-bold uppercase w-10">Scale</span>
+                                                        <input type="range" min="1" max="6" step="0.1" value={data.vsIconScale} onChange={e => updateIconScale('vs', parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-600" />
+                                                        <span className="text-[10px] text-slate-400 font-bold w-8">{data.vsIconScale.toFixed(1)}x</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[10px] text-slate-400 font-bold uppercase w-10">Stroke</span>
+                                                        <input type="range" min="0.5" max="6" step="0.5" value={data.vsIconStrokeWidth || iconStrokeWidth} onChange={e => updateIconStrokeWidth('vs', parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-600" />
+                                                        <span className="text-[10px] text-slate-400 font-bold w-8">{(data.vsIconStrokeWidth || iconStrokeWidth).toFixed(1)}</span>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <button onClick={() => openModal('vs')} className="flex flex-col items-center gap-2 border-2 border-dashed border-slate-300 p-4 rounded-xl hover:bg-white hover:border-blue-500 transition-all text-slate-400 hover:text-blue-600">
+                                                <IconLayers /><span className="text-[10px] font-bold uppercase tracking-widest">Library</span>
+                                            </button>
+                                            <label className="flex flex-col items-center gap-2 border-2 border-dashed border-slate-300 p-4 rounded-xl hover:bg-white hover:border-blue-500 transition-all text-slate-400 hover:text-blue-600 cursor-pointer">
+                                                <UploadIcon /><span className="text-[10px] font-bold uppercase tracking-widest">Upload</span>
+                                                <input type="file" className="hidden" onChange={e => handleFileUpload('vs', e.target.files[0])} />
+                                            </label>
+                                        </div>
+                                    )}
+                                </section>
+
+                                {['pros', 'cons'].map(side => (
+                                    <section key={side} className={`p-5 rounded-2xl border ${side === 'pros' ? 'bg-indigo-50 border-indigo-100' : 'bg-slate-50 border-slate-200'}`}>
+                                        <div className="flex justify-between items-center mb-4">
+                                            <span className={`text-[10px] font-black uppercase tracking-widest ${side === 'pros' ? 'text-indigo-600' : 'text-slate-600'}`}>{side} CONFIG</span>
+                                            <button onClick={() => addItem(side)} className="bg-slate-800 text-white text-[10px] px-3 py-1.5 rounded-lg active:scale-95 transition-all font-bold uppercase tracking-widest shadow-md hover:bg-black">+ CARD</button>
+                                        </div>
+                                        <input className="w-full p-2.5 border rounded-xl text-sm font-bold shadow-sm mb-4" value={data[side].label} onChange={e => setData(prev => ({ ...prev, [side]: { ...prev[side], label: e.target.value } }))} />
+
+                                        <div className="mb-6 p-4 bg-white/60 rounded-xl border border-white/50 space-y-3">
+                                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Header Icon</label>
+                                            {(data[side].headerIcon || data[side].headerLibraryIcon) ? (
+                                                <div className="space-y-2">
+                                                    <div className="flex items-center gap-4">
+                                                        <div className="w-10 h-10 border rounded-xl bg-white flex items-center justify-center p-2 shadow-sm overflow-hidden">
+                                                            {data[side].headerLibraryIcon ? <div dangerouslySetInnerHTML={{ __html: data[side].headerLibraryIcon }} className="w-full h-full text-slate-800" /> : <img src={data[side].headerIcon} className="w-full h-full object-contain" />}
+                                                        </div>
+                                                        <div className="flex flex-col gap-1">
+                                                            <button onClick={() => openModal(`${side}Header`)} className="text-[10px] font-bold text-blue-600 uppercase hover:underline">Change</button>
+                                                            <button onClick={() => clearLibraryIcon(`${side}Header`)} className="text-[10px] font-bold text-red-500 uppercase hover:underline">Clear</button>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-[9px] text-slate-400 font-bold uppercase w-10">Scale</span>
+                                                        <input type="range" min="1" max="6" step="0.1" value={data[side].headerIconScale || 3.5} onChange={e => updateIconScale(`${side}Header`, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-600" />
+                                                        <span className="text-[9px] text-slate-400 font-bold w-8">{(data[side].headerIconScale || 3.5).toFixed(1)}x</span>
+                                                    </div>
+                                                    {data[side].headerLibraryIcon && (
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-[9px] text-slate-400 font-bold uppercase w-10">Stroke</span>
+                                                            <input type="range" min="0.5" max="6" step="0.5" value={data[side].headerIconStrokeWidth || iconStrokeWidth} onChange={e => updateIconStrokeWidth(`${side}Header`, parseFloat(e.target.value))} className="flex-1 h-1 accent-blue-600" />
+                                                            <span className="text-[9px] text-slate-400 font-bold w-8">{(data[side].headerIconStrokeWidth || iconStrokeWidth).toFixed(1)}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <button onClick={() => openModal(`${side}Header`)} className="text-[9px] border rounded-lg py-1.5 bg-white hover:bg-slate-50 font-bold uppercase">Library</button>
+                                                    <label className="text-[9px] border rounded-lg py-1.5 bg-white hover:bg-slate-50 font-bold uppercase text-center cursor-pointer">Upload<input type="file" className="hidden" onChange={e => handleFileUpload(`${side}Header`, e.target.files[0])} /></label>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            {data[side].items.map(item => (
+                                                <div key={item.id} className="p-4 bg-white rounded-xl shadow-sm border border-slate-100 relative group animate-in fade-in slide-in-from-top-2">
+                                                    <button onClick={() => removeItem(side, item.id)} className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">&times;</button>
+                                                    <textarea
+                                                        className="w-full p-2 text-xs font-semibold bg-slate-50 rounded-lg border-transparent focus:border-blue-500 focus:bg-white transition-all outline-none resize-none h-14"
+                                                        value={item.text}
+                                                        onChange={e => updateItem(side, item.id, { text: e.target.value })}
+                                                    />
+
+                                                    {window.THEME_PALETTES && (
+                                                        <div style={{ marginTop: '6px' }}>
+                                                            <span style={{ fontSize: '9px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>Color</span>
+                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                                {(window.THEME_PALETTES[styleMode] || window.THEME_PALETTES.COURSERA).map(_c => (
+                                                                    <button key={_c} onClick={() => updateItem(side, item.id, { color: _c })} style={{ width: 18, height: 18, borderRadius: '50%', background: _c, border: item.color === _c ? '2px solid #1e293b' : '2px solid transparent', cursor: 'pointer', padding: 0, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,.15)' }} title={_c} />
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    <div className="mt-2">
+                                                        {(item.icon || item.libraryIcon) ? (
+                                                            <div className="space-y-1.5">
+                                                                <div className="flex items-center gap-2">
+                                                                    <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center p-1.5 shrink-0">
+                                                                        {item.libraryIcon ? <div dangerouslySetInnerHTML={{ __html: window.processIconSVG(item.libraryIcon, item.iconStrokeWidth || iconStrokeWidth) }} className="w-full h-full text-slate-800" /> : <img src={item.icon} className="w-full h-full object-contain" />}
+                                                                    </div>
+                                                                    <button onClick={() => openModal(`${side === 'pros' ? 'p' : 'c'}-${item.id}`)} className="text-[9px] font-bold text-blue-600 uppercase">Change</button>
+                                                                    <button onClick={() => clearLibraryIcon(`${side === 'pros' ? 'p' : 'c'}-${item.id}`)} className="text-[9px] font-bold text-red-500 uppercase">Clear</button>
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="text-[9px] text-slate-400 font-bold uppercase w-9">Scale</span>
+                                                                    <input type="range" min="0.5" max="5" step="0.1" value={item.iconScale || 2.2} onChange={e => updateItem(side, item.id, { iconScale: parseFloat(e.target.value) })} className="flex-1 h-1 accent-blue-600" />
+                                                                    <span className="text-[9px] text-slate-400 font-bold w-8">{(item.iconScale || 2.2).toFixed(1)}x</span>
+                                                                </div>
+                                                                {item.libraryIcon && (
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className="text-[9px] text-slate-400 font-bold uppercase w-9">Stroke</span>
+                                                                        <input type="range" min="0.5" max="6" step="0.5" value={item.iconStrokeWidth || iconStrokeWidth} onChange={e => updateItem(side, item.id, { iconStrokeWidth: parseFloat(e.target.value) })} className="flex-1 h-1 accent-blue-600" />
+                                                                        <span className="text-[9px] text-slate-400 font-bold w-8">{(item.iconStrokeWidth || iconStrokeWidth).toFixed(1)}</span>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <div className="flex gap-2 w-full">
+                                                                <button onClick={() => openModal(`${side === 'pros' ? 'p' : 'c'}-${item.id}`)} className="flex-1 text-[8px] border border-dashed rounded-lg py-1.5 font-bold uppercase text-slate-400 hover:text-blue-500 hover:border-blue-500 transition-all">Lib</button>
+                                                                <label className="flex-1 text-[8px] border border-dashed rounded-lg py-1.5 font-bold uppercase text-slate-400 hover:text-blue-500 hover:border-blue-500 transition-all text-center cursor-pointer">UP<input type="file" className="hidden" onChange={e => handleFileUpload(`${side === 'pros' ? 'p' : 'c'}-${item.id}`, e.target.files[0])} /></label>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </section>
+                                ))}
+                            </div>
+
+                            <div className="p-8 border-t bg-slate-50 flex-none">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <button onClick={handleExportSVG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-lg transition active:scale-95 text-[10px] uppercase tracking-widest">SVG</button>
+                                    <button onClick={handleExportPNG} className="bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-lg transition active:scale-95 text-[10px] uppercase tracking-widest">PNG</button>
+                                </div>
+                            </div>
+                        </aside>
+
+                        <main className="flex-1 canvas-area" ref={containerRef}>
+                            <div
+                                className="drawing-board"
+                                style={{
+                                    width: `${canvasSize.width}px`,
+                                    height: `${canvasSize.height}px`,
+                                    transform: `scale(${scale})`
+                                }}
+                            >
+                                <svg
+                                    id="main-svg"
+                                    viewBox={`0 0 ${canvasSize.width} ${canvasSize.height}`}
+                                    className="w-full h-full bg-white"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    xmlnsXlink="http://www.w3.org/1999/xlink"
+                                >
+                                    <defs>
+                                        <style>{`
+                                        @import url('${currentTheme.fontUrl || "https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap"}');
+                                        .svg-title { font-family: ${currentTheme.fontFamily || "'Source Sans Pro', sans-serif"}; font-weight: 700; font-size: ${currentTheme.titleSize || '96px'}; fill: ${(titleColorOverride || currentTheme.colors.title) || '#0055d4'}; }
+                                        .svg-header { font-family: ${currentTheme.fontFamily || "'Source Sans Pro', sans-serif"}; font-weight: 700; font-size: 44px; fill: #1e293b; }
+                                        .svg-html-container { font-family: ${currentTheme.fontFamily || "'Source Sans Pro', sans-serif"}; font-weight: 400; font-size: 34px; fill: #1e293b; }
+                                    `}</style>
+                                    </defs>
+
+                                    <rect width={canvasSize.width} height={canvasSize.height} fill="white" />
+
+                                    {/* Background Accents — sized to the full canvas, not the inner design frame */}
+                                    <path
+                                        d={`M0,0 L${canvasSize.width * 0.31},0 L0,${canvasSize.height * 0.55} Z`}
+                                        fill={primaryColor}
+                                        opacity="0.08"
+                                    />
+                                    <path
+                                        d={`M${canvasSize.width},${canvasSize.height} L${canvasSize.width * 0.69},${canvasSize.height} L${canvasSize.width},${canvasSize.height * 0.45} Z`}
+                                        fill={secondaryColor}
+                                        opacity="0.12"
+                                    />
+
+                                    <g transform={`translate(${contentTranslateX}, ${contentTranslateY}) scale(${contentScale})`}>
+                                        <text x="960" y={styleMode === 'CSP' ? 120 : 130} textAnchor="middle" className="svg-title">{data.mainTitle}</text>
+
+                                        {/* Center VS Symbol */}
+                                        <g transform="translate(960, 240)">
+                                            <circle r="60" fill="white" stroke={primaryColor} strokeWidth="4" />
+                                            <g transform="translate(0, 0)">
+                                                {data.vsLibraryIcon ? (
+                                                    <g transform={`scale(${data.vsIconScale}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG ? window.processIconSVG(data.vsLibraryIcon, data.vsIconStrokeWidth || iconStrokeWidth) : data.vsLibraryIcon }} fill="none" stroke={primaryColor} />
+                                                ) : data.vsIcon ? <image href={data.vsIcon} xlinkHref={data.vsIcon} x="-50" y="-50" width="100" height="100" preserveAspectRatio="xMidYMid meet" /> : (
+                                                    <text y="15" textAnchor="middle" style={{ fontFamily: currentTheme.fontFamily, fontWeight: 900, fontSize: "44px", fill: primaryColor }}>VS</text>
+                                                )}
+                                            </g>
+                                        </g>
+
+                                        {['pros', 'cons'].map((side, sIdx) => {
+                                            const themeColor = sIdx === 0 ? primaryColor : secondaryColor;
+                                            return (
+                                                <g key={side} transform={`translate(${sIdx === 0 ? 570 : 1350}, 240)`}>
+                                                    <circle cx="0" cy="0" r="88" fill="white" stroke={themeColor} strokeWidth="10" />
+                                                    <g transform="translate(-40, -40)">
+                                                        {data[side].headerLibraryIcon ? (
+                                                            <g transform={`translate(40, 40) scale(${data[side].headerIconScale}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG ? window.processIconSVG(data[side].headerLibraryIcon, data[side].headerIconStrokeWidth || iconStrokeWidth) : data[side].headerLibraryIcon }} fill="none" stroke={themeColor} />
+                                                        ) : data[side].headerIcon ? <image href={data[side].headerIcon} xlinkHref={data[side].headerIcon} width="80" height="80" preserveAspectRatio="xMidYMid meet" /> : (
+                                                            <path d={sIdx === 0 ? "M-20,5 L-5,20 L30,-15" : "M-15,-15 L15,15 M15,-15 L-15,15"} fill="none" stroke={themeColor} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" transform="translate(40, 45)" />
+                                                        )}
+                                                    </g>
+                                                    <text x="0" y="155" textAnchor="middle" className="svg-header">{data[side].label}</text>
+                                                    <line x1="-280" y1="195" x2="280" y2="195" stroke={themeColor} strokeWidth="6" strokeLinecap="round" />
+                                                    <circle cx="-280" cy="195" r="8" fill="white" stroke={themeColor} strokeWidth="4" />
+                                                    <circle cx="280" cy="195" r="8" fill="white" stroke={themeColor} strokeWidth="4" />
+
+                                                    {data[side].items.reduce((acc, item) => {
+                                                        const prevHeight = acc.totalHeight;
+                                                        const currentHeight = calculateHeight(item.text);
+                                                        const itemColor = item.color || themeColor;
+
+                                                        const textLines = wrapTextSVG(item.text, 26);
+                                                        const textHeight = textLines.length * 40;
+                                                        const startY = (currentHeight / 2) - (textHeight / 2) + 12;
+
+                                                        acc.items.push(
+                                                            <g key={item.id} transform={`translate(-280, ${230 + prevHeight})`}>
+                                                                <AsymmetricalPath width={560} height={currentHeight} stroke={itemColor} />
+                                                                <g transform="translate(25, 25)">
+                                                                    <circle cx="25" cy="25" r="28" fill={itemColor} opacity="0.1" />
+                                                                    {item.libraryIcon ? (
+                                                                        <g transform={`translate(25, 25) scale(${item.iconScale}) translate(-12, -12)`} dangerouslySetInnerHTML={{ __html: window.processIconSVG(item.libraryIcon, item.iconStrokeWidth || iconStrokeWidth) }} fill="none" stroke={itemColor} />
+                                                                    ) : item.icon ? <image href={item.icon} xlinkHref={item.icon} x="0" y="0" width="50" height="50" preserveAspectRatio="xMidYMid meet" /> : (
+                                                                        <path d={sIdx === 0 ? "M15,25 L22,32 L35,18" : "M18,18 L32,32 M32,18 L18,32"} fill="none" stroke={itemColor} strokeWidth="4" strokeLinecap="round" />
+                                                                    )}
+                                                                </g>
+
+                                                                <text x="100" y={startY} className="svg-html-container" textAnchor="start">
+                                                                    {textLines.map((line, idx) => (
+                                                                        <tspan x="100" dy={idx === 0 ? 0 : 40} key={idx}>{line}</tspan>
+                                                                    ))}
+                                                                </text>
+                                                            </g>
+                                                        );
+                                                        acc.totalHeight += currentHeight + 25;
+                                                        return acc;
+                                                    }, { items: [], totalHeight: 0 }).items}
+                                                </g>
+                                            );
+                                        })}
+                                    </g>
+                                </svg>
+                            </div>
+                        </main>
+                    </div>
+
+                    <IconModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSelect={handleLibraryIconSelect} />
+                </>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
